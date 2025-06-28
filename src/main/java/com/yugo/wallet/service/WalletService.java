@@ -25,7 +25,7 @@ public class WalletService {
     @Transactional
     public Transaction debit(UUID userId, BigDecimal amount, String reference) {
         Wallet wallet = walletRepository.findByUserIdWithLock(userId)
-                .orElseThrow(() -> new WalletNotFoundException("Wallet not found for user: " + userId));
+                .orElseThrow(() -> new WalletNotFoundException(userId));
 
         if(wallet.getBalance().compareTo(amount) < 0) {
             throw new IllegalArgumentException("Insufficient balance in wallet for user: " + userId);
@@ -50,7 +50,7 @@ public class WalletService {
     public BigDecimal getBalance(UUID userId) {
         return walletRepository.findByUserId(userId)
                 .map(Wallet::getBalance)
-                .orElseThrow(() -> new WalletNotFoundException("Wallet not found for user: " + userId));
+                .orElseThrow(() -> new WalletNotFoundException(userId));
     }
 
 
