@@ -7,7 +7,9 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class YugoWalletApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(YugoWalletApplication.class, args);
+        SpringApplication application = new SpringApplication(YugoWalletApplication.class);
+        application.addInitializers(new DotEnvInitializer());
+        application.run(args);
     }
 
 }
