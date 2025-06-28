@@ -23,10 +23,10 @@ import java.util.UUID;
 @Builder
 public class Transaction {
     @Id
-    @GeneratedValue(strategy = GenerationType.AUTO)
+    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "wallet_id")
     private Wallet wallet;
 
@@ -34,12 +34,15 @@ public class Transaction {
     private UUID idempotencyKey;
 
     @Enumerated(EnumType.STRING)
+    @Column(columnDefinition = "transaction_type")
     private TransactionType type;
 
     @Column(precision = 12, scale = 2)
     private BigDecimal amount;
 
+
     @Enumerated(EnumType.STRING)
+    @Column(columnDefinition = "transaction_status")
     private TransactionStatus status;
 
     private String referenceId;
