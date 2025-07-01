@@ -70,6 +70,7 @@ public class KhaltiService implements ExternalWalletService {
                         .amount(amount)
                         .status(TransactionStatus.PENDING)
                         .externalId(response.getBody().getPidx())
+                        .paymentUrl(response.getBody().getPayment_url())
                         .build()
         );
 

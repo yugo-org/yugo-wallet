@@ -32,7 +32,7 @@ public class TransactionDto {
                 .amount(transaction.getAmount())
                 .status(transaction.getStatus())
                 .createdAt(transaction.getCreatedAt())
-                .paymentUrl(paymentUrl)
+                .paymentUrl(transaction.getPaymentUrl())
                 .build();
     }
 }

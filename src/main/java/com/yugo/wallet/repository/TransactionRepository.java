@@ -1,6 +1,7 @@
 package com.yugo.wallet.repository;
 
 import com.yugo.wallet.model.Transaction;
+import com.yugo.wallet.model.Wallet;
 import com.yugo.wallet.model.enums.TransactionStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -9,6 +10,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -31,4 +33,6 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
 
     // Find transactions by wallet ID with pagination
     Page<Transaction> findByWalletId(UUID walletId, Pageable pageable);
+    List<Transaction> findByWallet(Wallet wallet);
+
 }

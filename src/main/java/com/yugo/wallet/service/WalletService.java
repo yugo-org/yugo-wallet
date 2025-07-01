@@ -1,24 +1,29 @@
 package com.yugo.wallet.service;
 
-
+import com.yugo.wallet.exception.InsufficientBalanceException;
 import com.yugo.wallet.exception.WalletNotFoundException;
 import com.yugo.wallet.model.Transaction;
 import com.yugo.wallet.model.Wallet;
 import com.yugo.wallet.repository.TransactionRepository;
 import com.yugo.wallet.repository.WalletRepository;
+import com.yugo.wallet.model.enums.TransactionType;
+import com.yugo.wallet.model.enums.TransactionStatus;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.crossstore.ChangeSetPersister;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.yugo.wallet.model.enums.*;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 @Service
 @Slf4j
 @RequiredArgsConstructor
 public class WalletService {
+
     private final TransactionRepository transactionRepository;
     private final WalletRepository walletRepository;
 
@@ -27,20 +32,23 @@ public class WalletService {
         Wallet wallet = walletRepository.findByUserIdWithLock(userId)
                 .orElseThrow(() -> new WalletNotFoundException(userId));
 
-        if(wallet.getBalance().compareTo(amount) < 0) {
-            throw new IllegalArgumentException("Insufficient balance in wallet for user: " + userId);
+        if (wallet.getBalance().compareTo(amount) < 0) {
+            throw new InsufficientBalanceException();
         }
 
+        // Deduct balance
         wallet.setBalance(wallet.getBalance().subtract(amount));
+        wallet.setVersion(wallet.getVersion() + 1); // optimistic lock version bump
         walletRepository.save(wallet);
 
+        // Create transaction record
         Transaction transaction = Transaction.builder()
                 .wallet(wallet)
-                .type(TransactionType.FARE)
                 .amount(amount)
+                .type(TransactionType.FARE)
                 .status(TransactionStatus.COMPLETED)
                 .referenceId(reference)
-                .idempotencyKey(UUID.randomUUID())
+                .idempotencyKey(UUID.randomUUID()) // if retry-safe needed later
                 .build();
 
         return transactionRepository.save(transaction);
@@ -53,6 +61,11 @@ public class WalletService {
                 .orElseThrow(() -> new WalletNotFoundException(userId));
     }
 
+    public List<Transaction> getUserTransactions(UUID userId) {
+        Wallet wallet = walletRepository.findByUserId(userId)
+                .orElseThrow(() -> new WalletNotFoundException(userId));
 
+        return transactionRepository.findByWallet(wallet);
+    }
 
 }

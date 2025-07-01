@@ -24,6 +24,7 @@ CREATE TABLE transactions (
                               reference_id TEXT, -- Links to trips/topups
                               external_id TEXT, -- Khalti/eSewa transaction ID
                               metadata JSONB DEFAULT '{}'::jsonb,
+                              payment_url TEXT, -- For payment gateways
                               created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                               updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

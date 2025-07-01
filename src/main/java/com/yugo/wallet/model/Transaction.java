@@ -57,4 +57,7 @@ public class Transaction {
 
     @UpdateTimestamp
     private Instant updatedAt;
+    @Column(name = "payment_url")
+    private String paymentUrl;
+
 }

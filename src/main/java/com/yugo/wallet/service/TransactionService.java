@@ -30,6 +30,8 @@ public class TransactionService {
             TransactionStatus status = TransactionStatus.fromKhaltiStatus(payload.getStatus().toString());
             transaction.setStatus(status);
 
+
+
             // 2. Handle cancellation
             if (status == TransactionStatus.CANCELLED) {
                 log.info("Payment cancelled for transaction {}", payload.getPidx());
