@@ -20,7 +20,7 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 @Service
-@Profile("sandbox")
+//@Profile("sandbox")
 @RequiredArgsConstructor
 public class KhaltiService implements ExternalWalletService {
     private final RestTemplate restTemplate;
