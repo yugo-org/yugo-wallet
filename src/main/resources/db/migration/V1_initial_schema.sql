@@ -20,7 +20,7 @@ CREATE TABLE transactions (
                               idempotency_key UUID UNIQUE NOT NULL,
                               type varchar(20) NOT NULL CHECK (type IN ('TOPUP', 'FARE', 'REFUND', 'ADJUSTMENT')),
                               amount NUMERIC(12, 2) NOT NULL,
-                              status VARCHAR(20) NOT NULL CHECK (status IN ('PENDING', 'COMPLETED', 'FAILED', 'REVERSED')),
+                              status VARCHAR(20) NOT NULL CHECK (status IN ('PENDING', 'COMPLETED', 'FAILED', 'REVERSED', 'CANCELLED')),
                               reference_id TEXT, -- Links to trips/topups
                               external_id TEXT, -- Khalti/eSewa transaction ID
                               metadata JSONB DEFAULT '{}'::jsonb,
