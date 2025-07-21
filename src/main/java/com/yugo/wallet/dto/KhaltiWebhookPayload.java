@@ -1,6 +1,6 @@
 package com.yugo.wallet.dto;
 
-import com.yugo.wallet.model.enums.TransactionStatus;
+import com.yugo.common.enums.TransactionStatus;
 import lombok.Data;
 
 @Data

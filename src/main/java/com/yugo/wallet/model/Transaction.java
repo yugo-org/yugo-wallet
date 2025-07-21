@@ -1,8 +1,8 @@
 package com.yugo.wallet.model;
 
 import com.vladmihalcea.hibernate.type.json.JsonType;
-import com.yugo.wallet.model.enums.TransactionStatus;
-import com.yugo.wallet.model.enums.TransactionType;
+import com.yugo.common.enums.TransactionStatus;
+import com.yugo.common.enums.TransactionType;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;

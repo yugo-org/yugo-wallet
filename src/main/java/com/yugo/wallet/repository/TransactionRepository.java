@@ -2,7 +2,7 @@ package com.yugo.wallet.repository;
 
 import com.yugo.wallet.model.Transaction;
 import com.yugo.wallet.model.Wallet;
-import com.yugo.wallet.model.enums.TransactionStatus;
+import com.yugo.common.enums.TransactionStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
