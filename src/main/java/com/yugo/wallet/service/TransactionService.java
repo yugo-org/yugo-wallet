@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yugo.wallet.config.WalletProperties;
 import com.yugo.wallet.dto.KhaltiWebhookPayload;
 import com.yugo.wallet.model.Wallet;
-import com.yugo.wallet.model.enums.TransactionStatus;
+import com.yugo.common.enums.TransactionStatus;
 import com.yugo.wallet.repository.TransactionRepository;
 import com.yugo.wallet.repository.WalletRepository;
 import lombok.RequiredArgsConstructor;

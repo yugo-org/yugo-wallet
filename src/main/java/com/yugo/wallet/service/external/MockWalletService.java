@@ -1,9 +1,10 @@
 package com.yugo.wallet.service.external;
 
-import com.yugo.wallet.dto.TransactionDto;
+import com.yugo.common.dto.wallet.TransactionDto;
+import com.yugo.common.dto.wallet.TransactionDto;
 import com.yugo.wallet.model.Transaction;
-import com.yugo.wallet.model.enums.TransactionStatus;
-import com.yugo.wallet.model.enums.TransactionType;
+import com.yugo.common.enums.TransactionStatus;
+import com.yugo.common.enums.TransactionType;
 import com.yugo.wallet.repository.TransactionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;

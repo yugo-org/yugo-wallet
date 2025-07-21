@@ -1,7 +1,6 @@
 package com.yugo.wallet.service.external;
 
-import com.yugo.wallet.dto.TransactionDto;
-import org.springframework.stereotype.Service;
+import com.yugo.common.dto.wallet.TransactionDto;
 
 import java.util.UUID;
 import java.math.BigDecimal;

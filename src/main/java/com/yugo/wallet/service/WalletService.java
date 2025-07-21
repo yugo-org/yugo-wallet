@@ -6,8 +6,8 @@ import com.yugo.wallet.model.Transaction;
 import com.yugo.wallet.model.Wallet;
 import com.yugo.wallet.repository.TransactionRepository;
 import com.yugo.wallet.repository.WalletRepository;
-import com.yugo.wallet.model.enums.TransactionType;
-import com.yugo.wallet.model.enums.TransactionStatus;
+import com.yugo.common.enums.TransactionType;
+import com.yugo.common.enums.TransactionStatus;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
