@@ -1,8 +1,9 @@
 package com.yugo.wallet.controller;
 
 import com.yugo.wallet.dto.TopupRequest;
-import com.yugo.wallet.dto.TransactionDto;
+import com.yugo.common.dto.wallet.TransactionDto;
 import com.yugo.wallet.dto.WalletBalanceResponse;
+import com.yugo.wallet.mapper.TransactionMapper;
 import com.yugo.wallet.model.Transaction;
 import com.yugo.wallet.service.WalletService;
 import com.yugo.wallet.service.external.ExternalWalletService;
@@ -14,6 +15,8 @@ import org.springframework.web.bind.annotation.*;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
+
+import static java.util.stream.Collectors.toList;
 
 @RestController
 @RequestMapping("/api/wallet")
@@ -29,7 +32,7 @@ public class WalletController {
         return ResponseEntity.ok(
                 walletService.getUserTransactions(userId)
                         .stream()
-                        .map(transaction -> TransactionDto.fromEntity(transaction,null))
+                        .map(transaction -> TransactionMapper.toDto(transaction, null))
                         .toList()
         );
     }

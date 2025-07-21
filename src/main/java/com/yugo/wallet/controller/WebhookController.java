@@ -1,7 +1,7 @@
 package com.yugo.wallet.controller;
 
 import com.yugo.wallet.dto.KhaltiWebhookPayload;
-import com.yugo.wallet.model.enums.TransactionStatus;
+import com.yugo.common.enums.TransactionStatus;
 import com.yugo.wallet.service.TransactionService;
 import com.yugo.wallet.utils.SignatureVerifier;
 import lombok.RequiredArgsConstructor;
