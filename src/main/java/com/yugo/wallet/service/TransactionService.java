@@ -3,8 +3,11 @@ package com.yugo.wallet.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yugo.wallet.config.WalletProperties;
 import com.yugo.wallet.dto.KhaltiWebhookPayload;
+import com.yugo.wallet.model.LedgerEntry;
 import com.yugo.wallet.model.Wallet;
 import com.yugo.common.enums.TransactionStatus;
+import com.yugo.wallet.model.enums.EntryType;
+import com.yugo.wallet.repository.LedgerEntriesRepository;
 import com.yugo.wallet.repository.TransactionRepository;
 import com.yugo.wallet.repository.WalletRepository;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +25,7 @@ public class TransactionService {
     private final TransactionRepository transactionRepository;
     private final WalletRepository walletRepository;
     private final WalletProperties properties;
+    private final LedgerEntriesRepository ledgerEntriesRepository;
 
     @Transactional
     public void processKhaltiWebhook(KhaltiWebhookPayload payload) {
@@ -47,6 +51,16 @@ public class TransactionService {
 
             // 4. Save updated transaction
             transactionRepository.save(transaction);
+
+            LedgerEntry entry = LedgerEntry.builder()
+                    .wallet(transaction.getWallet())
+                    .transaction(transaction)
+                    .amount(transaction.getAmount().toBigInteger().doubleValue())
+                    .entryType(status == TransactionStatus.COMPLETED ? EntryType.valueOf("CREDIT") : EntryType.valueOf("DEBIT"))
+                    .balanceSnapshot(transaction.getWallet().getBalance().toBigInteger().doubleValue())
+                    .build();
+
+            ledgerEntriesRepository.save(entry);
         });
     }
 

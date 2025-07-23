@@ -2,8 +2,11 @@ package com.yugo.wallet.service;
 
 import com.yugo.wallet.exception.InsufficientBalanceException;
 import com.yugo.wallet.exception.WalletNotFoundException;
+import com.yugo.wallet.model.LedgerEntry;
 import com.yugo.wallet.model.Transaction;
 import com.yugo.wallet.model.Wallet;
+import com.yugo.wallet.model.enums.EntryType;
+import com.yugo.wallet.repository.LedgerEntriesRepository;
 import com.yugo.wallet.repository.TransactionRepository;
 import com.yugo.wallet.repository.WalletRepository;
 import com.yugo.common.enums.TransactionType;
@@ -26,6 +29,7 @@ public class WalletService {
 
     private final TransactionRepository transactionRepository;
     private final WalletRepository walletRepository;
+    private final LedgerEntriesRepository ledgerEntriesRepository;
 
     @Transactional
     public Transaction debit(UUID userId, BigDecimal amount, String reference) {
@@ -51,7 +55,20 @@ public class WalletService {
                 .idempotencyKey(UUID.randomUUID()) // if retry-safe needed later
                 .build();
 
+        LedgerEntry entry = LedgerEntry.builder()
+                .wallet(wallet)
+                .transaction(transaction)
+                .amount(amount.negate().toBigInteger().doubleValue()) // debit is negative
+                .transaction(transaction)
+                .balanceSnapshot(wallet.getBalance().toBigInteger().doubleValue())
+                .entryType(EntryType.valueOf("DEBIT"))
+                .build();
+
+        ledgerEntriesRepository.save(entry);
+
+
         return transactionRepository.save(transaction);
+
     }
 
     @Transactional(readOnly = true)
