@@ -1,11 +1,14 @@
 package com.yugo.wallet.service;
 
+import com.yugo.common.dto.wallet.LedgerEntryDTO;
+import com.yugo.common.dto.wallet.TransactionDto;
+import com.yugo.common.dto.wallet.WalletDTO;
+import com.yugo.common.enums.EntryType;
 import com.yugo.wallet.exception.InsufficientBalanceException;
 import com.yugo.wallet.exception.WalletNotFoundException;
 import com.yugo.wallet.model.LedgerEntry;
 import com.yugo.wallet.model.Transaction;
 import com.yugo.wallet.model.Wallet;
-import com.yugo.wallet.model.enums.EntryType;
 import com.yugo.wallet.repository.LedgerEntriesRepository;
 import com.yugo.wallet.repository.TransactionRepository;
 import com.yugo.wallet.repository.WalletRepository;
@@ -58,10 +61,10 @@ public class WalletService {
         LedgerEntry entry = LedgerEntry.builder()
                 .wallet(wallet)
                 .transaction(transaction)
-                .amount(amount.negate().toBigInteger().doubleValue()) // debit is negative
+                .amount(amount) // debit is negative
                 .transaction(transaction)
-                .balanceSnapshot(wallet.getBalance().toBigInteger().doubleValue())
-                .entryType(EntryType.valueOf("DEBIT"))
+                .balanceSnapshot(wallet.getBalance())
+                .entryType(EntryType.DEBIT)
                 .build();
 
         ledgerEntriesRepository.save(entry);
@@ -85,4 +88,47 @@ public class WalletService {
         return transactionRepository.findByWallet(wallet);
     }
 
+    public List<WalletDTO> getAllWallets() {
+        List<Wallet> wallets = walletRepository.findAll();
+        return wallets.stream()
+                .map(wallet -> WalletDTO.builder()
+                        .id(wallet.getId())
+                        .userId(wallet.getUserId())
+                        .balance(wallet.getBalance())
+                        .currency(wallet.getCurrency())
+                        .version(wallet.getVersion())
+                        .createdAt(wallet.getCreatedAt())
+                        .updatedAt(wallet.getUpdatedAt())
+                        .build())
+                .toList();
+    }
+
+    public List<TransactionDto> getAllTransactions() {
+        List<Transaction> transactions = transactionRepository.findAll();
+        return transactions.stream()
+                .map(transaction -> TransactionDto.builder()
+                        .id(transaction.getId())
+                        .amount(transaction.getAmount())
+                        .status(transaction.getStatus())
+                        .type(transaction.getType())
+                        .createdAt(transaction.getCreatedAt())
+                        .paymentUrl(null) // No payment URL for direct debit
+                        .build())
+                .toList();
+    }
+
+    public List<LedgerEntryDTO> getAllLedgerEntries() {
+        List<LedgerEntry> entries = ledgerEntriesRepository.findAll();
+        return entries.stream()
+                .map(entry -> LedgerEntryDTO.builder()
+                        .id(entry.getId())
+                        .walletId(entry.getWallet().getId())
+                        .transactionId(entry.getTransaction().getId())
+                        .entryType(entry.getEntryType())
+                        .amount(entry.getAmount().doubleValue())
+                        .balanceSnapshot(entry.getBalanceSnapshot().doubleValue())
+                        .createdAt(entry.getCreatedAt())
+                        .build())
+                .toList();
+    }
 }
