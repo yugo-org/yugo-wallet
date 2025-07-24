@@ -1,10 +1,11 @@
 package com.yugo.wallet.model;
 
 
-import com.yugo.wallet.model.enums.EntryType;
+import com.yugo.common.enums.EntryType;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 @Entity
@@ -30,11 +31,11 @@ public class LedgerEntry {
     @Enumerated(EnumType.STRING)
     private EntryType entryType;
 
-    @Column(precision = 12, scale = 2)
-    private Double amount;
+    @Column(precision = 12, scale = 2, nullable = false)
+    private BigDecimal amount;
 
-    @Column(precision = 12, scale = 2)
-    private Double balanceSnapshot;
+    @Column(precision = 12, scale = 2, nullable = false )
+    private BigDecimal balanceSnapshot;
 
     @Column(nullable = false, updatable = false)
     private java.time.Instant createdAt = java.time.Instant.now();
