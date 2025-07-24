@@ -1,5 +1,7 @@
 package com.yugo.wallet.controller;
 
+import com.yugo.common.dto.wallet.LedgerEntryDTO;
+import com.yugo.common.dto.wallet.WalletDTO;
 import com.yugo.wallet.dto.TopupRequest;
 import com.yugo.common.dto.wallet.TransactionDto;
 import com.yugo.wallet.dto.WalletBalanceResponse;
@@ -16,17 +18,21 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
-import static java.util.stream.Collectors.toList;
-
 @RestController
-@RequestMapping("/api/wallet")
+@RequestMapping("/api/wallets")
 @RequiredArgsConstructor
 public class WalletController {
     private final WalletService walletService;
     private final ExternalWalletService externalWalletService;
 
-    @GetMapping("/transactions")
-    public ResponseEntity<List<TransactionDto>> getTransactions(
+    @GetMapping
+    public ResponseEntity<List<WalletDTO>> getAllWallets(){
+        List<WalletDTO> walletDTOs = walletService.getAllWallets();
+        return ResponseEntity.ok(walletDTOs);
+    }
+
+    @GetMapping("/transactions/user")
+    public ResponseEntity<List<TransactionDto>> getTransactionsByUserId(
             @RequestHeader("X-User-ID") UUID userId) {
 
         return ResponseEntity.ok(
@@ -36,6 +42,13 @@ public class WalletController {
                         .toList()
         );
     }
+
+    @GetMapping("/transactions")
+    public ResponseEntity<List<TransactionDto>> getAllTransactions(){
+        List<TransactionDto> transactions = walletService.getAllTransactions();
+        return ResponseEntity.ok(transactions);
+    }
+
 
     @GetMapping("/balance")
     public ResponseEntity<WalletBalanceResponse> getBalance(
@@ -75,5 +88,22 @@ public class WalletController {
                         .paymentUrl(null) // No payment URL for direct debit
                         .build()
         );
+    }
+
+
+    @GetMapping("/ledgers")
+    public ResponseEntity<List<LedgerEntryDTO>> getAllLedgerEntries() {
+        List<LedgerEntryDTO> ledgerEntries = walletService.getAllLedgerEntries()
+                .stream()
+                .map(entry -> LedgerEntryDTO.builder()
+                        .id(entry.getId())
+                        .transactionId(entry.getTransactionId())
+                        .balanceSnapshot(entry.getBalanceSnapshot())
+                        .entryType(entry.getEntryType())
+                        .createdAt(entry.getCreatedAt())
+                        .build())
+                .toList();
+
+        return ResponseEntity.ok(ledgerEntries);
     }
 }
