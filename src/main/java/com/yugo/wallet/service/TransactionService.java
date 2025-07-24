@@ -1,12 +1,13 @@
 package com.yugo.wallet.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yugo.common.enums.EntryType;
 import com.yugo.wallet.config.WalletProperties;
 import com.yugo.wallet.dto.KhaltiWebhookPayload;
 import com.yugo.wallet.model.LedgerEntry;
 import com.yugo.wallet.model.Wallet;
 import com.yugo.common.enums.TransactionStatus;
-import com.yugo.wallet.model.enums.EntryType;
+
 import com.yugo.wallet.repository.LedgerEntriesRepository;
 import com.yugo.wallet.repository.TransactionRepository;
 import com.yugo.wallet.repository.WalletRepository;
@@ -55,9 +56,9 @@ public class TransactionService {
             LedgerEntry entry = LedgerEntry.builder()
                     .wallet(transaction.getWallet())
                     .transaction(transaction)
-                    .amount(transaction.getAmount().toBigInteger().doubleValue())
+                    .amount(transaction.getAmount())
                     .entryType(status == TransactionStatus.COMPLETED ? EntryType.valueOf("CREDIT") : EntryType.valueOf("DEBIT"))
-                    .balanceSnapshot(transaction.getWallet().getBalance().toBigInteger().doubleValue())
+                    .balanceSnapshot(transaction.getWallet().getBalance())
                     .build();
 
             ledgerEntriesRepository.save(entry);
