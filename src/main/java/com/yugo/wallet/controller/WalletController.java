@@ -30,6 +30,14 @@ public class WalletController {
         List<WalletDTO> walletDTOs = walletService.getAllWallets();
         return ResponseEntity.ok(walletDTOs);
     }
+    @GetMapping("/{userId}")
+    public ResponseEntity<WalletDTO> getWalletByUserId(@PathVariable UUID userId) {
+        WalletDTO walletDTO = walletService.getWalletByUserId(userId);
+        if (walletDTO == null) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(walletDTO);
+    }
 
     @GetMapping("/transactions/user")
     public ResponseEntity<List<TransactionDto>> getTransactionsByUserId(

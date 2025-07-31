@@ -131,4 +131,19 @@ public class WalletService {
                         .build())
                 .toList();
     }
+
+    public WalletDTO getWalletByUserId(UUID userId) {
+        Wallet wallet = walletRepository.findByUserId(userId)
+                .orElseThrow(() -> new WalletNotFoundException(userId));
+
+        return WalletDTO.builder()
+                .id(wallet.getId())
+                .userId(wallet.getUserId())
+                .balance(wallet.getBalance())
+                .currency(wallet.getCurrency())
+                .version(wallet.getVersion())
+                .createdAt(wallet.getCreatedAt())
+                .updatedAt(wallet.getUpdatedAt())
+                .build();
+    }
 }
