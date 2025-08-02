@@ -58,20 +58,20 @@ public class WalletService {
                 .idempotencyKey(UUID.randomUUID()) // if retry-safe needed later
                 .build();
 
+        // Save transaction first
+        transaction = transactionRepository.save(transaction);
+
         LedgerEntry entry = LedgerEntry.builder()
                 .wallet(wallet)
                 .transaction(transaction)
                 .amount(amount) // debit is negative
-                .transaction(transaction)
                 .balanceSnapshot(wallet.getBalance())
                 .entryType(EntryType.DEBIT)
                 .build();
 
         ledgerEntriesRepository.save(entry);
 
-
-        return transactionRepository.save(transaction);
-
+        return transaction;
     }
 
     @Transactional(readOnly = true)
