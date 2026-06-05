@@ -1,5 +1,6 @@
 HELP.md
 target/
+.DS_Store
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
@@ -36,3 +37,5 @@ build/
 .env
 
 start_ngrok.sh
+khalti-impl/.test
+khalti-impl/khalti-node-express-starter/
