@@ -15,9 +15,7 @@ import org.springframework.context.annotation.ComponentScan;
 public class YugoWalletApplication {
 
     public static void main(String[] args) {
-        SpringApplication application = new SpringApplication(YugoWalletApplication.class);
-        application.addInitializers(new DotEnvInitializer());
-        application.run(args);
+        SpringApplication.run(YugoWalletApplication.class, args);
     }
 
 }
