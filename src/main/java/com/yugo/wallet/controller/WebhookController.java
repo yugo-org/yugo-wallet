@@ -4,6 +4,7 @@ import com.yugo.wallet.dto.KhaltiWebhookPayload;
 import com.yugo.common.enums.TransactionStatus;
 import com.yugo.wallet.service.TransactionService;
 import com.yugo.wallet.utils.SignatureVerifier;
+import io.swagger.v3.oas.annotations.Hidden;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1/webhook")
 @RequiredArgsConstructor
+@Hidden
 public class WebhookController {
 
     private final TransactionService transactionService;
