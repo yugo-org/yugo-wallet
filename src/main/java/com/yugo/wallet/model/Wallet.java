@@ -28,6 +28,10 @@ public class Wallet {
     @Column(nullable = false, scale = 2, precision = 12)
     private BigDecimal balance;
 
+    @Column(nullable = false, scale = 2, precision = 12)
+    @Builder.Default
+    private BigDecimal lockedBalance = BigDecimal.ZERO;
+
     @Column(length = 3)
     private String currency = "NPR";
 

@@ -1,0 +1,162 @@
+package com.yugo.wallet.service;
+
+import com.yugo.wallet.client.TokenServiceClient;
+import com.yugo.wallet.dto.*;
+import com.yugo.wallet.exception.InsufficientBalanceException;
+import com.yugo.wallet.exception.WalletNotFoundException;
+import com.yugo.wallet.model.Wallet;
+import com.yugo.wallet.model.WalletHold;
+import com.yugo.wallet.repository.WalletHoldRepository;
+import com.yugo.wallet.repository.WalletRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+@Slf4j
+@RequiredArgsConstructor
+public class WalletHoldService {
+
+    private final WalletRepository walletRepository;
+    private final WalletHoldRepository holdRepository;
+    private final TokenServiceClient tokenClient;
+
+    @Transactional
+    public HoldResponse createHold(UUID userId, BigDecimal amount, int validityHours) {
+        Wallet wallet = walletRepository.findByUserIdWithLock(userId)
+                .orElseThrow(() -> new WalletNotFoundException(userId));
+
+        BigDecimal available = wallet.getBalance().subtract(wallet.getLockedBalance());
+        if (available.compareTo(amount) < 0) {
+            throw new InsufficientBalanceException(
+                    "Available balance " + available + " NPR is less than requested hold " + amount + " NPR");
+        }
+
+        Instant expiresAt = Instant.now().plus(validityHours, ChronoUnit.HOURS);
+
+        WalletHold hold = WalletHold.builder()
+                .userId(userId)
+                .wallet(wallet)
+                .lockedAmount(amount)
+                .expiresAt(expiresAt)
+                .build();
+        hold = holdRepository.save(hold);
+
+        wallet.setLockedBalance(wallet.getLockedBalance().add(amount));
+        walletRepository.save(wallet);
+
+        String holdToken = null;
+        try {
+            HoldTokenResponse tokenResp = tokenClient.generateHoldToken(
+                    HoldTokenRequest.builder()
+                            .userId(userId)
+                            .holdId(hold.getHoldId())
+                            .lockedAmount(amount)
+                            .validityHours(validityHours)
+                            .build());
+            holdToken = tokenResp.getToken();
+        } catch (Exception e) {
+            log.warn("yugo-token unavailable, hold created without signed token: {}", e.getMessage());
+        }
+
+        return toResponse(hold, holdToken);
+    }
+
+    @Transactional
+    public HoldSettleResponse settle(UUID holdId, UUID userId, BigDecimal fareNpr) {
+        WalletHold hold = holdRepository.findByHoldIdAndUserId(holdId, userId)
+                .orElseThrow(() -> new IllegalArgumentException("Hold not found: " + holdId));
+
+        if (!"ACTIVE".equals(hold.getStatus())) {
+            throw new IllegalStateException("Hold " + holdId + " is not ACTIVE (status=" + hold.getStatus() + ")");
+        }
+
+        BigDecimal remaining = hold.remainingAmount();
+        boolean owed = fareNpr.compareTo(remaining) > 0;
+        BigDecimal toSettle = owed ? remaining : fareNpr;
+        BigDecimal owedAmount = owed ? fareNpr.subtract(remaining) : BigDecimal.ZERO;
+
+        hold.setSettledAmount(hold.getSettledAmount().add(toSettle));
+
+        Wallet wallet = hold.getWallet();
+        wallet.setBalance(wallet.getBalance().subtract(toSettle));
+        wallet.setLockedBalance(wallet.getLockedBalance().subtract(toSettle));
+
+        if (hold.remainingAmount().compareTo(BigDecimal.ZERO) == 0) {
+            hold.setStatus("SETTLED");
+            hold.setSettledAt(Instant.now());
+        } else if (owed) {
+            hold.setStatus("OWED");
+        }
+
+        holdRepository.save(hold);
+        walletRepository.save(wallet);
+
+        return HoldSettleResponse.builder()
+                .holdId(holdId)
+                .fareSettled(toSettle)
+                .remainingOnHold(hold.remainingAmount())
+                .owed(owed)
+                .owedAmount(owedAmount)
+                .holdStatus(hold.getStatus())
+                .build();
+    }
+
+    @Transactional(readOnly = true)
+    public HoldResponse getHold(UUID holdId, UUID userId) {
+        WalletHold hold = holdRepository.findByHoldIdAndUserId(holdId, userId)
+                .orElseThrow(() -> new IllegalArgumentException("Hold not found: " + holdId));
+        return toResponse(hold, null);
+    }
+
+    /** Release remaining locked balance back to available and mark expired. */
+    @Transactional
+    public void expireHold(WalletHold hold) {
+        BigDecimal remaining = hold.remainingAmount();
+        if (remaining.compareTo(BigDecimal.ZERO) > 0) {
+            Wallet wallet = hold.getWallet();
+            wallet.setLockedBalance(wallet.getLockedBalance().subtract(remaining));
+            walletRepository.save(wallet);
+        }
+        hold.setStatus("EXPIRED");
+        hold.setSettledAt(Instant.now());
+        holdRepository.save(hold);
+        log.info("Hold {} expired, released {} NPR back to available", hold.getHoldId(), remaining);
+    }
+
+    @Scheduled(fixedDelay = 300_000) // every 5 minutes
+    public void expireStaleHolds() {
+        List<WalletHold> expired = holdRepository.findExpiredActiveHolds(Instant.now());
+        for (WalletHold hold : expired) {
+            try {
+                expireHold(hold);
+            } catch (Exception e) {
+                log.error("Failed to expire hold {}: {}", hold.getHoldId(), e.getMessage());
+            }
+        }
+        if (!expired.isEmpty()) {
+            log.info("Expired {} stale holds", expired.size());
+        }
+    }
+
+    private HoldResponse toResponse(WalletHold hold, String token) {
+        return HoldResponse.builder()
+                .holdId(hold.getHoldId())
+                .lockedAmount(hold.getLockedAmount())
+                .remainingAmount(hold.remainingAmount())
+                .settledAmount(hold.getSettledAmount())
+                .status(hold.getStatus())
+                .expiresAt(hold.getExpiresAt())
+                .createdAt(hold.getCreatedAt())
+                .holdToken(token)
+                .build();
+    }
+}

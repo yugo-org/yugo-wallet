@@ -4,4 +4,7 @@ public class InsufficientBalanceException extends RuntimeException {
     public InsufficientBalanceException() {
         super("Insufficient balance in wallet");
     }
+    public InsufficientBalanceException(String message) {
+        super(message);
+    }
 }
