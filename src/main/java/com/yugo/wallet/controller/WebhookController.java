@@ -68,17 +68,14 @@ public class WebhookController {
             @RequestBody KhaltiWebhookPayload payload,
             @RequestHeader(value = "X-Khalti-Signature", required = false) String signature) {
 
-        if (signature != null) {
-            // Convert JSON to raw string for signature validation
-            String rawPayload = String.format("pidx=%s&status=%s&amount=%d&purchase_order_id=%s",
-                    payload.getPidx(),
-                    payload.getStatus().name(),
-                    payload.getAmount(),
-                    payload.getPurchase_order_id());
+        String rawPayload = String.format("pidx=%s&status=%s&amount=%d&purchase_order_id=%s",
+                payload.getPidx(),
+                payload.getStatus().name(),
+                payload.getAmount(),
+                payload.getPurchase_order_id());
 
-            if (!signatureVerifier.isValid(rawPayload, signature)) {
-                return ResponseEntity.status(403).body("Invalid signature");
-            }
+        if (signature == null || !signatureVerifier.isValid(rawPayload, signature)) {
+            return ResponseEntity.status(403).body("Invalid or missing signature");
         }
 
         transactionService.processKhaltiWebhook(payload);
