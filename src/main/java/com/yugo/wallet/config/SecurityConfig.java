@@ -28,6 +28,7 @@ public class SecurityConfig {
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/v3/api-docs").permitAll()
                         .requestMatchers("/api/v1/wallet/holds/settle").permitAll()  // guarded by InternalApiFilter
                         .requestMatchers("/api/v1/wallets/**").authenticated()
+                        .requestMatchers("/api/v1/ledger/**").authenticated()
                         .anyRequest().permitAll()
                 )
                 .addFilterBefore(internalApiFilter, UsernamePasswordAuthenticationFilter.class)

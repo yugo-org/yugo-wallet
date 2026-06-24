@@ -28,6 +28,7 @@ public class WalletHoldService {
     private final WalletRepository walletRepository;
     private final WalletHoldRepository holdRepository;
     private final TokenServiceClient tokenClient;
+    private final LedgerService ledgerService;
 
     @Transactional
     public HoldResponse createHold(UUID userId, BigDecimal amount, int validityHours) {
@@ -71,7 +72,8 @@ public class WalletHoldService {
     }
 
     @Transactional
-    public HoldSettleResponse settle(UUID holdId, UUID userId, BigDecimal fareNpr) {
+    public HoldSettleResponse settle(UUID holdId, UUID userId, BigDecimal fareNpr,
+                                     UUID orgId, UUID ownerUserId) {
         WalletHold hold = holdRepository.findByHoldIdAndUserId(holdId, userId)
                 .orElseThrow(() -> new IllegalArgumentException("Hold not found: " + holdId));
 
@@ -99,6 +101,14 @@ public class WalletHoldService {
 
         holdRepository.save(hold);
         walletRepository.save(wallet);
+
+        // Write platform ledger entries (passenger debit + operator credit + platform commission)
+        try {
+            ledgerService.recordFare(userId, orgId, ownerUserId, toSettle, null);
+        } catch (Exception e) {
+            log.error("Ledger write failed for hold {}: {}", holdId, e.getMessage());
+            // Non-fatal: settle succeeded, ledger will need reconciliation
+        }
 
         return HoldSettleResponse.builder()
                 .holdId(holdId)

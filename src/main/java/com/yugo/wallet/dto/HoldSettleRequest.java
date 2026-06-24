@@ -19,4 +19,9 @@ public class HoldSettleRequest {
     /** Client-generated idempotency key (same as client_trip_uuid in yugo-trip) */
     @NotNull
     private UUID clientTripUuid;
+
+    /** Org the fare should be credited to — null for independent operator */
+    private UUID orgId;
+    /** Set when operator is independent (no org) */
+    private UUID ownerUserId;
 }

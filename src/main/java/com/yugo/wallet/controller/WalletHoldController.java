@@ -66,6 +66,7 @@ public class WalletHoldController {
     )
     public ResponseEntity<HoldSettleResponse> settle(@Valid @RequestBody HoldSettleRequest request) {
         return ResponseEntity.ok(
-                holdService.settle(request.getHoldId(), request.getUserId(), request.getFareNpr()));
+                holdService.settle(request.getHoldId(), request.getUserId(), request.getFareNpr(),
+                        request.getOrgId(), request.getOwnerUserId()));
     }
 }
