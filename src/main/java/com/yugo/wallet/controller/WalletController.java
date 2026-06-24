@@ -124,6 +124,24 @@ public class WalletController {
         );
     }
 
+    @PostMapping("/admin/refund")
+    @Operation(summary = "Issue refund to user wallet",
+               description = "Credits amount back to user wallet. ADMIN only.",
+               security = @SecurityRequirement(name = "bearerAuth"))
+    public ResponseEntity<TransactionDto> refund(
+            @RequestParam UUID userId,
+            @RequestParam BigDecimal amount,
+            @RequestParam String reason) {
+        Transaction tx = walletService.refund(userId, amount, reason);
+        return ResponseEntity.ok(TransactionDto.builder()
+                .id(tx.getId())
+                .amount(tx.getAmount())
+                .status(tx.getStatus())
+                .type(tx.getType())
+                .createdAt(tx.getCreatedAt())
+                .build());
+    }
+
     @GetMapping("/ledgers")
     @Operation(summary = "Get all ledger entries", description = "Returns full double-entry ledger. ADMIN only.", security = @SecurityRequirement(name = "bearerAuth"))
     public ResponseEntity<List<LedgerEntryDTO>> getAllLedgerEntries() {

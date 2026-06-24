@@ -81,6 +81,39 @@ public class WalletService {
                 .orElseThrow(() -> new WalletNotFoundException(userId));
     }
 
+    @Transactional
+    public Transaction refund(UUID userId, BigDecimal amount, String reason) {
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Refund amount must be positive");
+        }
+        Wallet wallet = walletRepository.findByUserIdWithLock(userId)
+                .orElseThrow(() -> new WalletNotFoundException(userId));
+
+        wallet.setBalance(wallet.getBalance().add(amount));
+        walletRepository.save(wallet);
+
+        Transaction tx = Transaction.builder()
+                .wallet(wallet)
+                .amount(amount)
+                .type(TransactionType.REFUND)
+                .status(TransactionStatus.COMPLETED)
+                .referenceId(reason)
+                .idempotencyKey(UUID.randomUUID())
+                .build();
+        tx = transactionRepository.save(tx);
+
+        ledgerEntriesRepository.save(LedgerEntry.builder()
+                .wallet(wallet)
+                .transaction(tx)
+                .amount(amount)
+                .balanceSnapshot(wallet.getBalance())
+                .entryType(EntryType.CREDIT)
+                .build());
+
+        log.info("Refunded {} NPR to user {} — reason: {}", amount, userId, reason);
+        return tx;
+    }
+
     public List<Transaction> getUserTransactions(UUID userId) {
         Wallet wallet = walletRepository.findByUserId(userId)
                 .orElseThrow(() -> new WalletNotFoundException(userId));
