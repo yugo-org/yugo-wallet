@@ -8,8 +8,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -35,4 +37,8 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
     Page<Transaction> findByWalletId(UUID walletId, Pageable pageable);
     List<Transaction> findByWallet(Wallet wallet);
 
+    @Query("SELECT t FROM Transaction t WHERE t.status = :status AND t.externalId IS NOT NULL AND t.createdAt < :before")
+    List<Transaction> findStaleByStatus(
+            @Param("status") TransactionStatus status,
+            @Param("before") Instant before);
 }

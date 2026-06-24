@@ -33,8 +33,8 @@ public class WebhookController {
         String payload = String.format("pidx=%s&status=%s&amount=%d&purchase_order_id=%s",
                 pidx, status, amount, purchaseOrderId);
 
-        if (signature != null && !signatureVerifier.isValid(payload, signature)) {
-            return ResponseEntity.status(403).body("Invalid signature");
+        if (signature == null || !signatureVerifier.isValid(payload, signature)) {
+            return ResponseEntity.status(403).body("Invalid or missing signature");
         }
 
         // Process webhook
