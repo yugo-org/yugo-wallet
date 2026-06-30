@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,7 +35,31 @@ public class LedgerService {
             String accountType, UUID accountId, String eventType,
             String entryType, UUID tripId, Instant from, Instant to,
             Pageable pageable) {
-        return ledgerRepo.findFiltered(accountType, accountId, eventType, entryType, tripId, from, to, pageable)
+        Specification<PlatformLedgerEntry> spec = Specification.where(null);
+
+        if (accountType != null) {
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("accountType"), accountType));
+        }
+        if (accountId != null) {
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("accountId"), accountId));
+        }
+        if (eventType != null) {
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("eventType"), eventType));
+        }
+        if (entryType != null) {
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("entryType"), entryType));
+        }
+        if (tripId != null) {
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("tripId"), tripId));
+        }
+        if (from != null) {
+            spec = spec.and((root, query, cb) -> cb.greaterThanOrEqualTo(root.get("createdAt"), from));
+        }
+        if (to != null) {
+            spec = spec.and((root, query, cb) -> cb.lessThanOrEqualTo(root.get("createdAt"), to));
+        }
+
+        return ledgerRepo.findAll(spec, pageable)
                 .map(this::toDto);
     }
 
