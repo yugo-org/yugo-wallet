@@ -74,6 +74,6 @@ public class KhaltiService implements ExternalWalletService {
                         .build()
         );
 
-        return TransactionMapper.toDto(transaction, response.getBody().getPayment_url());
+        return TransactionMapper.toDto(transaction);
     }
 }

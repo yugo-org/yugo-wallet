@@ -1,5 +1,6 @@
 package com.yugo.wallet.service;
 
+import com.yugo.wallet.dto.PlatformLedgerEntryDto;
 import com.yugo.wallet.model.OperatorAccount;
 import com.yugo.wallet.model.PlatformLedgerEntry;
 import com.yugo.wallet.repository.OperatorAccountRepository;
@@ -7,13 +8,14 @@ import com.yugo.wallet.repository.PlatformLedgerRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -26,6 +28,43 @@ public class LedgerService {
 
     @Value("${platform.commission.rate:0.05}")
     private BigDecimal commissionRate;
+
+    @Transactional(readOnly = true)
+    public Page<PlatformLedgerEntryDto> getEntries(
+            String accountType, UUID accountId, String eventType,
+            String entryType, UUID tripId, Instant from, Instant to,
+            Pageable pageable) {
+        return ledgerRepo.findFiltered(accountType, accountId, eventType, entryType, tripId, from, to, pageable)
+                .map(this::toDto);
+    }
+
+    public UUID resolveOperatorAccountId(UUID orgId, UUID ownerUserId) {
+        if (orgId != null) {
+            return accountRepo.findByOrgId(orgId)
+                    .orElseGet(() -> accountRepo.save(OperatorAccount.builder().orgId(orgId).build()))
+                    .getId();
+        }
+        if (ownerUserId != null) {
+            return accountRepo.findByOwnerUserId(ownerUserId)
+                    .orElseGet(() -> accountRepo.save(OperatorAccount.builder().ownerUserId(ownerUserId).build()))
+                    .getId();
+        }
+        return null;
+    }
+
+    private PlatformLedgerEntryDto toDto(PlatformLedgerEntry e) {
+        return PlatformLedgerEntryDto.builder()
+                .id(e.getId())
+                .txRef(e.getTxRef())
+                .accountType(e.getAccountType())
+                .accountId(e.getAccountId())
+                .entryType(e.getEntryType())
+                .amount(e.getAmount())
+                .eventType(e.getEventType())
+                .tripId(e.getTripId())
+                .createdAt(e.getCreatedAt())
+                .build();
+    }
 
     /**
      * Records 3 atomic ledger entries for a fare:
@@ -83,17 +122,9 @@ public class LedgerService {
     }
 
     @Transactional(readOnly = true)
-    public BigDecimal getOperatorBalance(UUID orgId, UUID ownerUserId) {
-        UUID accountId = resolveOperatorAccountId(orgId, ownerUserId);
+    public BigDecimal getOperatorBalance(UUID accountId) {
         if (accountId == null) return BigDecimal.ZERO;
         return ledgerRepo.sumCreditsByAccountId(accountId);
-    }
-
-    @Transactional(readOnly = true)
-    public List<PlatformLedgerEntry> getOperatorTransactions(UUID orgId, UUID ownerUserId) {
-        UUID accountId = resolveOperatorAccountId(orgId, ownerUserId);
-        if (accountId == null) return List.of();
-        return ledgerRepo.findByAccountIdAndAccountTypeOrderByCreatedAtDesc(accountId, "OPERATOR");
     }
 
     @Transactional(readOnly = true)
@@ -104,25 +135,5 @@ public class LedgerService {
     @Transactional(readOnly = true)
     public BigDecimal getPlatformRevenueBetween(Instant from, Instant to) {
         return ledgerRepo.sumPlatformRevenueBetween(from, to);
-    }
-
-    @Transactional(readOnly = true)
-    public List<PlatformLedgerEntry> getPlatformTransactions() {
-        return ledgerRepo.findByAccountTypeAndEntryTypeOrderByCreatedAtDesc("PLATFORM", "CREDIT");
-    }
-
-    /** Ensure operator account exists, auto-create if missing. Returns accountId or null. */
-    private UUID resolveOperatorAccountId(UUID orgId, UUID ownerUserId) {
-        if (orgId != null) {
-            return accountRepo.findByOrgId(orgId)
-                    .orElseGet(() -> accountRepo.save(OperatorAccount.builder().orgId(orgId).build()))
-                    .getId();
-        }
-        if (ownerUserId != null) {
-            return accountRepo.findByOwnerUserId(ownerUserId)
-                    .orElseGet(() -> accountRepo.save(OperatorAccount.builder().ownerUserId(ownerUserId).build()))
-                    .getId();
-        }
-        return null;
     }
 }

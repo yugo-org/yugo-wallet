@@ -1,8 +1,14 @@
 package com.yugo.wallet.service;
 
+import com.yugo.common.dto.auth.UserResponse;
 import com.yugo.common.dto.wallet.LedgerEntryDTO;
 import com.yugo.common.dto.wallet.TransactionDto;
+import com.yugo.common.dto.wallet.TransactionSummaryDto;
 import com.yugo.common.dto.wallet.WalletDTO;
+import com.yugo.common.dto.wallet.WalletSummaryDto;
+import com.yugo.wallet.client.AuthServiceClient;
+import com.yugo.wallet.exception.TransactionNotFoundException;
+import com.yugo.wallet.mapper.TransactionMapper;
 import com.yugo.common.enums.EntryType;
 import com.yugo.wallet.exception.InsufficientBalanceException;
 import com.yugo.wallet.exception.WalletNotFoundException;
@@ -17,7 +23,8 @@ import com.yugo.common.enums.TransactionStatus;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.crossstore.ChangeSetPersister;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +40,7 @@ public class WalletService {
     private final TransactionRepository transactionRepository;
     private final WalletRepository walletRepository;
     private final LedgerEntriesRepository ledgerEntriesRepository;
+    private final AuthServiceClient authServiceClient;
 
     @Transactional
     public Transaction debit(UUID userId, BigDecimal amount, String reference) {
@@ -114,69 +122,101 @@ public class WalletService {
         return tx;
     }
 
-    public List<Transaction> getUserTransactions(UUID userId) {
+    public Page<TransactionSummaryDto> getUserTransactions(UUID userId, Pageable pageable) {
         Wallet wallet = walletRepository.findByUserId(userId)
                 .orElseThrow(() -> new WalletNotFoundException(userId));
-
-        return transactionRepository.findByWallet(wallet);
+        return transactionRepository.findByWalletId(wallet.getId(), pageable)
+                .map(TransactionMapper::toSummary);
     }
 
-    public List<WalletDTO> getAllWallets() {
-        List<Wallet> wallets = walletRepository.findAll();
-        return wallets.stream()
-                .map(wallet -> WalletDTO.builder()
-                        .id(wallet.getId())
-                        .userId(wallet.getUserId())
-                        .balance(wallet.getBalance())
-                        .currency(wallet.getCurrency())
-                        .version(wallet.getVersion())
-                        .createdAt(wallet.getCreatedAt())
-                        .updatedAt(wallet.getUpdatedAt())
-                        .build())
-                .toList();
+    public TransactionDto getTransactionById(UUID transactionId, UUID userId) {
+        Transaction tx = transactionRepository.findById(transactionId)
+                .orElseThrow(() -> new TransactionNotFoundException("Transaction not found: " + transactionId));
+        // ensure the transaction belongs to the requesting user (unless admin — enforced at controller)
+        if (userId != null && !tx.getWallet().getUserId().equals(userId)) {
+            throw new org.springframework.security.access.AccessDeniedException("Access denied");
+        }
+        return TransactionMapper.toDto(tx);
     }
 
-    public List<TransactionDto> getAllTransactions() {
-        List<Transaction> transactions = transactionRepository.findAll();
-        return transactions.stream()
-                .map(transaction -> TransactionDto.builder()
-                        .id(transaction.getId())
-                        .amount(transaction.getAmount())
-                        .status(transaction.getStatus())
-                        .type(transaction.getType())
-                        .createdAt(transaction.getCreatedAt())
-                        .paymentUrl(null) // No payment URL for direct debit
-                        .build())
-                .toList();
+    public Page<WalletSummaryDto> getAllWallets(Pageable pageable) {
+        return walletRepository.findAll(pageable).map(w -> {
+            String fullName = fetchFullName(w.getUserId());
+            return WalletSummaryDto.builder()
+                    .id(w.getId())
+                    .userId(w.getUserId())
+                    .userFullName(fullName)
+                    .balance(w.getBalance())
+                    .currency(w.getCurrency())
+                    .build();
+        });
     }
 
-    public List<LedgerEntryDTO> getAllLedgerEntries() {
-        List<LedgerEntry> entries = ledgerEntriesRepository.findAll();
-        return entries.stream()
-                .map(entry -> LedgerEntryDTO.builder()
-                        .id(entry.getId())
-                        .walletId(entry.getWallet().getId())
-                        .transactionId(entry.getTransaction().getId())
-                        .entryType(entry.getEntryType())
-                        .amount(entry.getAmount().doubleValue())
-                        .balanceSnapshot(entry.getBalanceSnapshot().doubleValue())
-                        .createdAt(entry.getCreatedAt())
-                        .build())
-                .toList();
+    public Page<TransactionSummaryDto> getAllTransactions(Pageable pageable) {
+        return transactionRepository.findAll(pageable).map(TransactionMapper::toSummary);
+    }
+
+    public TransactionDto getTransactionByIdAdmin(UUID transactionId) {
+        Transaction tx = transactionRepository.findById(transactionId)
+                .orElseThrow(() -> new TransactionNotFoundException("Transaction not found: " + transactionId));
+        return TransactionMapper.toDto(tx);
+    }
+
+    public Page<LedgerEntryDTO> getAllLedgerEntries(Pageable pageable) {
+        return ledgerEntriesRepository.findAll(pageable).map(this::toLedgerDto);
+    }
+
+    public LedgerEntryDTO getLedgerEntryById(UUID entryId) {
+        LedgerEntry entry = ledgerEntriesRepository.findById(entryId)
+                .orElseThrow(() -> new IllegalArgumentException("Ledger entry not found: " + entryId));
+        return toLedgerDto(entry);
+    }
+
+    private LedgerEntryDTO toLedgerDto(LedgerEntry entry) {
+        return LedgerEntryDTO.builder()
+                .id(entry.getId())
+                .walletId(entry.getWallet().getId())
+                .transactionId(entry.getTransaction().getId())
+                .entryType(entry.getEntryType())
+                .amount(entry.getAmount().doubleValue())
+                .balanceSnapshot(entry.getBalanceSnapshot().doubleValue())
+                .createdAt(entry.getCreatedAt())
+                .build();
     }
 
     public WalletDTO getWalletByUserId(UUID userId) {
         Wallet wallet = walletRepository.findByUserId(userId)
                 .orElseThrow(() -> new WalletNotFoundException(userId));
-
+        UserResponse user = fetchUser(userId);
         return WalletDTO.builder()
                 .id(wallet.getId())
                 .userId(wallet.getUserId())
+                .userFullName(user != null ? user.getFullName() : null)
+                .userPhone(user != null ? user.getPhone() : null)
+                .userRole(user != null ? user.getRole() : null)
                 .balance(wallet.getBalance())
+                .lockedBalance(wallet.getLockedBalance())
                 .currency(wallet.getCurrency())
                 .version(wallet.getVersion())
                 .createdAt(wallet.getCreatedAt())
                 .updatedAt(wallet.getUpdatedAt())
                 .build();
+    }
+
+    private String fetchFullName(UUID userId) {
+        try {
+            UserResponse u = authServiceClient.getUserById(userId);
+            return u != null ? u.getFullName() : null;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private UserResponse fetchUser(UUID userId) {
+        try {
+            return authServiceClient.getUserById(userId);
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 }

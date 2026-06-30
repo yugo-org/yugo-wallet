@@ -1,65 +1,99 @@
 package com.yugo.wallet.controller;
 
-import com.yugo.wallet.model.PlatformLedgerEntry;
+import com.yugo.wallet.dto.PlatformLedgerEntryDto;
 import com.yugo.wallet.service.LedgerService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
-import java.util.List;
+import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/ledger")
 @RequiredArgsConstructor
-@Tag(name = "Platform Ledger", description = "Operator earnings and platform revenue. Org owners see their org; ADMIN sees platform totals.")
+@Tag(name = "Platform Ledger", description = "Unified ledger for fare flow across passenger, operator, and platform accounts.")
 public class LedgerController {
 
     private final LedgerService ledgerService;
 
-    // ── Operator balance / transactions ──────────────────────────────────────
+    /**
+     * GET /api/v1/ledger/entries
+     *
+     * ADMIN    — sees everything; all filters optional.
+     * OPERATOR — if no accountId given, auto-resolved to their own operator account.
+     *
+     * Query params (all optional):
+     *   accountType  PASSENGER | OPERATOR | PLATFORM
+     *   accountId    UUID — specific account to filter
+     *   eventType    FARE | SETTLEMENT | REFUND | COMMISSION
+     *   entryType    DEBIT | CREDIT
+     *   tripId       UUID
+     *   from         ISO-8601 timestamp
+     *   to           ISO-8601 timestamp
+     *   page, size, sort (standard Spring pageable)
+     */
+    @GetMapping("/entries")
+    @Operation(
+        summary = "List ledger entries",
+        description = "Paginated and filterable platform ledger. ADMIN sees all. OPERATOR without accountId auto-sees their own entries.",
+        security = @SecurityRequirement(name = "bearerAuth")
+    )
+    public ResponseEntity<Page<PlatformLedgerEntryDto>> getEntries(
+            @RequestParam(required = false) String accountType,
+            @RequestParam(required = false) UUID accountId,
+            @RequestParam(required = false) String eventType,
+            @RequestParam(required = false) String entryType,
+            @RequestParam(required = false) UUID tripId,
+            @RequestParam(required = false) Instant from,
+            @RequestParam(required = false) Instant to,
+            @RequestHeader("X-User-Role") String role,
+            @RequestHeader(value = "X-Org-ID", required = false) UUID orgId,
+            @RequestHeader(value = "X-User-ID", required = false) UUID userId,
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
 
-    @GetMapping("/operator/balance")
-    @Operation(summary = "Operator balance",
-               description = "Total fare credits earned. Pass orgId for org fleet, ownerUserId for independent operator.",
-               security = @SecurityRequirement(name = "bearerAuth"))
-    public ResponseEntity<Map<String, Object>> getOperatorBalance(
-            @RequestParam(required = false) UUID orgId,
-            @RequestParam(required = false) UUID ownerUserId) {
-        BigDecimal balance = ledgerService.getOperatorBalance(orgId, ownerUserId);
-        return ResponseEntity.ok(Map.of("balance", balance, "currency", "NPR"));
+        // OPERATOR: if no explicit accountId, resolve their own operator account
+        if (!"ADMIN".equals(role) && accountId == null) {
+            accountId = ledgerService.resolveOperatorAccountId(orgId, userId);
+            if (accountType == null) accountType = "OPERATOR";
+        }
+
+        return ResponseEntity.ok(
+                ledgerService.getEntries(accountType, accountId, eventType, entryType, tripId, from, to, pageable)
+        );
     }
 
-    @GetMapping("/operator/transactions")
-    @Operation(summary = "Operator transaction history",
-               description = "Fare credit ledger entries for the operator account.",
-               security = @SecurityRequirement(name = "bearerAuth"))
-    public ResponseEntity<List<PlatformLedgerEntry>> getOperatorTransactions(
-            @RequestParam(required = false) UUID orgId,
-            @RequestParam(required = false) UUID ownerUserId) {
-        return ResponseEntity.ok(ledgerService.getOperatorTransactions(orgId, ownerUserId));
-    }
+    @GetMapping("/summary")
+    @Operation(
+        summary = "Ledger summary",
+        description = "Returns balance/revenue totals. OPERATOR gets their earned balance. ADMIN gets platform revenue.",
+        security = @SecurityRequirement(name = "bearerAuth")
+    )
+    public ResponseEntity<Map<String, Object>> getSummary(
+            @RequestParam(required = false) Instant from,
+            @RequestParam(required = false) Instant to,
+            @RequestHeader("X-User-Role") String role,
+            @RequestHeader(value = "X-Org-ID", required = false) UUID orgId,
+            @RequestHeader(value = "X-User-ID", required = false) UUID userId) {
 
-    // ── Platform (ADMIN) ─────────────────────────────────────────────────────
+        if ("ADMIN".equals(role)) {
+            BigDecimal revenue = (from != null && to != null)
+                    ? ledgerService.getPlatformRevenueBetween(from, to)
+                    : ledgerService.getPlatformRevenue();
+            return ResponseEntity.ok(Map.of("totalRevenue", revenue, "currency", "NPR", "accountType", "PLATFORM"));
+        }
 
-    @GetMapping("/platform/summary")
-    @Operation(summary = "Platform revenue summary (ADMIN)",
-               description = "Total platform commission collected across all fares.",
-               security = @SecurityRequirement(name = "bearerAuth"))
-    public ResponseEntity<Map<String, Object>> getPlatformSummary() {
-        BigDecimal total = ledgerService.getPlatformRevenue();
-        return ResponseEntity.ok(Map.of("totalRevenue", total, "currency", "NPR"));
-    }
-
-    @GetMapping("/platform/transactions")
-    @Operation(summary = "Platform commission entries (ADMIN)",
-               security = @SecurityRequirement(name = "bearerAuth"))
-    public ResponseEntity<List<PlatformLedgerEntry>> getPlatformTransactions() {
-        return ResponseEntity.ok(ledgerService.getPlatformTransactions());
+        UUID accountId = ledgerService.resolveOperatorAccountId(orgId, userId);
+        BigDecimal balance = ledgerService.getOperatorBalance(accountId);
+        return ResponseEntity.ok(Map.of("balance", balance, "currency", "NPR", "accountType", "OPERATOR"));
     }
 }

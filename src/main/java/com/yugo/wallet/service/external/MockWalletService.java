@@ -1,7 +1,7 @@
 package com.yugo.wallet.service.external;
 
 import com.yugo.common.dto.wallet.TransactionDto;
-import com.yugo.common.dto.wallet.TransactionDto;
+import com.yugo.wallet.mapper.TransactionMapper;
 import com.yugo.wallet.model.Transaction;
 import com.yugo.common.enums.TransactionStatus;
 import com.yugo.common.enums.TransactionType;
@@ -30,11 +30,6 @@ public class MockWalletService implements ExternalWalletService {
                 .build();
 
         transactionRepository.save(transaction);
-
-        return TransactionDto.builder()
-                .id(transaction.getId())
-                .amount(amount)
-                .status(TransactionStatus.COMPLETED)
-                .build();
+        return TransactionMapper.toDto(transaction);
     }
 }
