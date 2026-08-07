@@ -21,7 +21,7 @@ public class MockWalletService implements ExternalWalletService {
     private final TransactionRepository transactionRepository;
 
     @Override
-    public TransactionDto initiateTopup(UUID userId, BigDecimal amount, UUID idempotencyKey) {
+    public TransactionDto initiateTopup(UUID userId, BigDecimal amount, UUID idempotencyKey, String returnUrl) {
         Transaction transaction = Transaction.builder()
                 .idempotencyKey(idempotencyKey)
                 .type(TransactionType.TOPUP)

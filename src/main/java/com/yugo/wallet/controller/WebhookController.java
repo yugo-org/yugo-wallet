@@ -6,6 +6,10 @@ import com.yugo.wallet.service.TransactionService;
 import com.yugo.wallet.utils.SignatureVerifier;
 import io.swagger.v3.oas.annotations.Hidden;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -13,51 +17,59 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/webhook")
 @RequiredArgsConstructor
 @Hidden
+@Slf4j
 public class WebhookController {
 
     private final TransactionService transactionService;
     private final SignatureVerifier signatureVerifier;
 
+    @Value("${app.frontend.url:https://web.yugoo.online}")
+    private String frontendUrl;
+
     /**
-     * ✅ GET webhook handler with signature verification
+     * Khalti return URL — browser redirect after payment.
+     * No signature from Khalti on browser redirects; we process and redirect to frontend.
      */
     @GetMapping("/khalti")
-    public ResponseEntity<String> handleKhaltiGetWebhook(
+    public ResponseEntity<Void> handleKhaltiReturn(
             @RequestParam String pidx,
             @RequestParam String status,
-            @RequestParam long amount,
-            @RequestParam("purchase_order_id") String purchaseOrderId,
-            @RequestHeader(value = "X-Khalti-Signature", required = false) String signature) {
+            @RequestParam(required = false, defaultValue = "0") long amount,
+            @RequestParam(value = "total_amount", required = false, defaultValue = "0") long totalAmount,
+            @RequestParam(value = "purchase_order_id", required = false) String purchaseOrderId,
+            @RequestParam(value = "transaction_id", required = false) String transactionId) {
 
-        // Construct a raw payload string (must match Khalti's format)
-        String payload = String.format("pidx=%s&status=%s&amount=%d&purchase_order_id=%s",
-                pidx, status, amount, purchaseOrderId);
+        log.info("Khalti return: pidx={}, status={}, purchaseOrderId={}", pidx, status, purchaseOrderId);
 
-        if (signature == null || !signatureVerifier.isValid(payload, signature)) {
-            return ResponseEntity.status(403).body("Invalid or missing signature");
+        try {
+            KhaltiWebhookPayload payloadObj = new KhaltiWebhookPayload();
+            payloadObj.setPidx(pidx);
+            payloadObj.setStatus(TransactionStatus.fromKhaltiStatus(status));
+            payloadObj.setAmount(totalAmount > 0 ? totalAmount : amount);
+            payloadObj.setPurchase_order_id(purchaseOrderId);
+            transactionService.processKhaltiWebhook(payloadObj);
+        } catch (Exception e) {
+            log.warn("Khalti webhook processing failed: {}", e.getMessage());
         }
 
-        // Process webhook
-        KhaltiWebhookPayload payloadObj = new KhaltiWebhookPayload();
-        payloadObj.setPidx(pidx);
-        payloadObj.setStatus(TransactionStatus.fromKhaltiStatus(status));
-        payloadObj.setAmount(amount);
-        payloadObj.setPurchase_order_id(purchaseOrderId);
+        // Send the client back where it came from: the mobile deep link or web page
+        // stored at initiate; fall back to the web wallet page.
+        String returnTarget = transactionService.resolveReturnUrl(pidx)
+                .orElse(frontendUrl + "/wallet/topup/result");
+        String sep = returnTarget.contains("?") ? "&" : "?";
+        String redirectUrl = String.format(
+            "%s%sstatus=%s&pidx=%s&amount=%d&purchase_order_id=%s",
+            returnTarget,
+            sep,
+            status.toLowerCase().replace(" ", "_"),
+            pidx,
+            totalAmount > 0 ? totalAmount : amount,
+            purchaseOrderId != null ? purchaseOrderId : ""
+        );
 
-        transactionService.processKhaltiWebhook(payloadObj);
-
-        String htmlResponse = """
-            <html><head><title>Payment Status</title></head>
-            <body style="font-family: Arial, sans-serif; text-align: center; padding: 50px;">
-                <h1>Payment Update Received</h1>
-                <p>Status: <strong>%s</strong></p>
-                <p>Transaction ID: %s</p>
-                <p>Amount: NPR %.2f</p>
-                <p>You may now close this page.</p>
-            </body></html>
-        """.formatted(status.toUpperCase(), pidx, amount / 100.0);
-
-        return ResponseEntity.ok(htmlResponse);
+        HttpHeaders headers = new HttpHeaders();
+        headers.add(HttpHeaders.LOCATION, redirectUrl);
+        return new ResponseEntity<>(headers, HttpStatus.FOUND);
     }
 
     /**

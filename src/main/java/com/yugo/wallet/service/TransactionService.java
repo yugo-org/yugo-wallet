@@ -28,9 +28,23 @@ public class TransactionService {
     private final WalletProperties properties;
     private final LedgerEntriesRepository ledgerEntriesRepository;
 
+    /** The client return target stored at initiate (web URL or mobile deep link), if any. */
+    public java.util.Optional<String> resolveReturnUrl(String pidx) {
+        return transactionRepository.findByExternalId(pidx)
+                .map(t -> t.getMetadata() == null ? null : t.getMetadata().get("returnUrl"))
+                .filter(v -> v instanceof String && !((String) v).isBlank())
+                .map(Object::toString);
+    }
+
     @Transactional
     public void processKhaltiWebhook(KhaltiWebhookPayload payload) {
         transactionRepository.findByExternalId(payload.getPidx()).ifPresent(transaction -> {
+            // Already settled — don't credit twice on a page refresh or duplicate callback.
+            if (transaction.getStatus() == TransactionStatus.COMPLETED) {
+                log.info("Transaction {} already COMPLETED, skipping", payload.getPidx());
+                return;
+            }
+
             // 1. Update status
             TransactionStatus status = TransactionStatus.fromKhaltiStatus(payload.getStatus().toString());
             transaction.setStatus(status);

@@ -29,7 +29,7 @@ public class KhaltiService implements ExternalWalletService {
     private final WalletRepository walletRepository;
 
     @Override
-    public TransactionDto initiateTopup(UUID userId, BigDecimal amount, UUID idempotencyKey) {
+    public TransactionDto initiateTopup(UUID userId, BigDecimal amount, UUID idempotencyKey, String returnUrl) {
         KhaltiPaymentRequest request = KhaltiPaymentRequest.builder()
                 .return_url(properties.getCallbackUrl()) // e.g. http://localhost:3000/payment-result
                 .website_url("http://localhost:3000")    // <- required dummy value for test
@@ -62,6 +62,11 @@ public class KhaltiService implements ExternalWalletService {
         );
 
         assert response.getBody() != null;
+        // Remember where to bounce the client after payment (web URL or mobile deep link).
+        java.util.Map<String, Object> metadata = new java.util.HashMap<>();
+        if (returnUrl != null && !returnUrl.isBlank()) {
+            metadata.put("returnUrl", returnUrl);
+        }
         Transaction transaction = transactionRepository.save(
                 Transaction.builder()
                         .wallet(wallet)
@@ -71,6 +76,7 @@ public class KhaltiService implements ExternalWalletService {
                         .status(TransactionStatus.PENDING)
                         .externalId(response.getBody().getPidx())
                         .paymentUrl(response.getBody().getPayment_url())
+                        .metadata(metadata)
                         .build()
         );
 

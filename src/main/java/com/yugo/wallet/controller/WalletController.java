@@ -93,7 +93,7 @@ public class WalletController {
             @Valid @RequestBody TopupRequest request,
             @RequestHeader("X-User-ID") UUID userId,
             @RequestHeader("Idempotency-Key") UUID idempotencyKey) {
-        return ResponseEntity.ok(externalWalletService.initiateTopup(userId, request.getAmount(), idempotencyKey));
+        return ResponseEntity.ok(externalWalletService.initiateTopup(userId, request.getAmount(), idempotencyKey, request.getReturnUrl()));
     }
 
     // ── Admin operations ──────────────────────────────────────────────────────

@@ -10,4 +10,7 @@ public class TopupRequest {
     @NotNull
     @DecimalMin(value = "100.00", message = "Minimum topup amount is 100 NPR")
     private BigDecimal amount;
+
+    /** Where to send the client after payment: a web URL or a mobile deep link (e.g. yugo://wallet-result). Optional. */
+    private String returnUrl;
 }
