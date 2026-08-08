@@ -27,6 +27,22 @@ public class LedgerController {
     private final LedgerService ledgerService;
 
     /**
+     * Record the fare split for a completed trip: passenger debit + operator credit
+     * (org or independent) + platform commission. Called by yugo-trip on tap-out.
+     */
+    @PostMapping("/record-fare")
+    @Operation(summary = "Record a fare split (system)", security = @SecurityRequirement(name = "bearerAuth"))
+    public ResponseEntity<Void> recordFare(
+            @RequestParam UUID userId,
+            @RequestParam(required = false) UUID orgId,
+            @RequestParam(required = false) UUID ownerUserId,
+            @RequestParam BigDecimal amount,
+            @RequestParam(required = false) UUID tripId) {
+        ledgerService.recordFare(userId, orgId, ownerUserId, amount, tripId);
+        return ResponseEntity.ok().build();
+    }
+
+    /**
      * GET /api/v1/ledger/entries
      *
      * ADMIN    — sees everything; all filters optional.
