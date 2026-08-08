@@ -51,7 +51,7 @@ public class WalletController {
     @GetMapping("/balance")
     @Operation(summary = "Get wallet balance", description = "Returns current balance and currency for the authenticated passenger.", security = @SecurityRequirement(name = "bearerAuth"))
     public ResponseEntity<WalletBalanceResponse> getBalance(@RequestHeader("X-User-ID") UUID userId) {
-        return ResponseEntity.ok(new WalletBalanceResponse(walletService.getBalance(userId), "NPR"));
+        return ResponseEntity.ok(walletService.getBalanceSummary(userId));
     }
 
     // ── Transactions ─────────────────────────────────────────────────────────

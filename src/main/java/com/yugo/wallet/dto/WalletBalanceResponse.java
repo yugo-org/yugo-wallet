@@ -12,4 +12,8 @@ import java.math.BigDecimal;
 public class WalletBalanceResponse {
     private BigDecimal balance;
     private String currency;
+    /** Value reserved by active tickets. */
+    private BigDecimal lockedBalance;
+    /** balance − lockedBalance: what can still be spent or locked. */
+    private BigDecimal availableBalance;
 }

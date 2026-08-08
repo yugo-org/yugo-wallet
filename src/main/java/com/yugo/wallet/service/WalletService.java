@@ -89,6 +89,19 @@ public class WalletService {
                 .orElseThrow(() -> new WalletNotFoundException(userId));
     }
 
+    /** Balance plus what tickets have reserved, so the app can show spendable money. */
+    public com.yugo.wallet.dto.WalletBalanceResponse getBalanceSummary(UUID userId) {
+        Wallet wallet = walletRepository.findByUserId(userId)
+                .orElseThrow(() -> new WalletNotFoundException(userId));
+        BigDecimal locked = wallet.getLockedBalance() != null
+                ? wallet.getLockedBalance() : BigDecimal.ZERO;
+        return new com.yugo.wallet.dto.WalletBalanceResponse(
+                wallet.getBalance(),
+                wallet.getCurrency() != null ? wallet.getCurrency() : "NPR",
+                locked,
+                wallet.getBalance().subtract(locked));
+    }
+
     @Transactional
     public Transaction refund(UUID userId, BigDecimal amount, String reason) {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {

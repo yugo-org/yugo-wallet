@@ -127,6 +127,30 @@ public class WalletHoldService {
         return toResponse(hold, null);
     }
 
+    /** A passenger's tickets, newest first. The token is not re-issued here. */
+    @Transactional(readOnly = true)
+    public List<HoldResponse> listHolds(UUID userId) {
+        return holdRepository.findByUserIdOrderByCreatedAtDesc(userId).stream()
+                .map(h -> toResponse(h, null))
+                .toList();
+    }
+
+    /**
+     * Cancel a ticket early: whatever value is left returns to the wallet immediately.
+     * Already-spent value stays spent. Closing it is the same operation as expiry, so
+     * it reuses that path (and the EXPIRED state the schema already allows).
+     */
+    @Transactional
+    public HoldResponse cancelHold(UUID holdId, UUID userId) {
+        WalletHold hold = holdRepository.findByHoldIdAndUserId(holdId, userId)
+                .orElseThrow(() -> new IllegalArgumentException("Ticket not found: " + holdId));
+        if (!"ACTIVE".equals(hold.getStatus())) {
+            throw new IllegalStateException("Ticket is already " + hold.getStatus().toLowerCase());
+        }
+        expireHold(hold);
+        return toResponse(hold, null);
+    }
+
     /** Release remaining locked balance back to available and mark expired. */
     @Transactional
     public void expireHold(WalletHold hold) {

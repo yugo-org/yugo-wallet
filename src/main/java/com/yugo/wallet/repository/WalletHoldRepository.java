@@ -13,6 +13,9 @@ public interface WalletHoldRepository extends JpaRepository<WalletHold, UUID> {
 
     Optional<WalletHold> findByHoldIdAndUserId(UUID holdId, UUID userId);
 
+    /** A passenger's tickets, newest first. */
+    List<WalletHold> findByUserIdOrderByCreatedAtDesc(UUID userId);
+
     @Query("SELECT h FROM WalletHold h WHERE h.status = 'ACTIVE' AND h.expiresAt <= :now")
     List<WalletHold> findExpiredActiveHolds(Instant now);
 }

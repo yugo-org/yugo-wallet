@@ -46,6 +46,28 @@ public class WalletHoldController {
         return holdService.createHold(userId, request.getAmount(), request.getValidityHours());
     }
 
+    @GetMapping
+    @Operation(
+        summary = "My tickets",
+        description = "All tickets for the passenger, newest first, with remaining value and status.",
+        security = @SecurityRequirement(name = "bearerAuth")
+    )
+    public java.util.List<HoldResponse> listHolds(@RequestHeader("X-User-Id") UUID userId) {
+        return holdService.listHolds(userId);
+    }
+
+    @PostMapping("/{holdId}/cancel")
+    @Operation(
+        summary = "Cancel a ticket",
+        description = "Ends the ticket and returns its unused value to the wallet immediately.",
+        security = @SecurityRequirement(name = "bearerAuth")
+    )
+    public HoldResponse cancelHold(
+            @RequestHeader("X-User-Id") UUID userId,
+            @PathVariable UUID holdId) {
+        return holdService.cancelHold(holdId, userId);
+    }
+
     @GetMapping("/{holdId}")
     @Operation(
         summary = "Get hold status",
