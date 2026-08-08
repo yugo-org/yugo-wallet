@@ -19,6 +19,10 @@ public interface PlatformLedgerRepository extends JpaRepository<PlatformLedgerEn
     BigDecimal sumCreditsByAccountId(@Param("accountId") UUID accountId);
 
     @Query("SELECT COALESCE(SUM(e.amount), 0) FROM PlatformLedgerEntry e " +
+           "WHERE e.accountId = :accountId AND e.accountType = 'OPERATOR' AND e.entryType = 'DEBIT'")
+    BigDecimal sumDebitsByAccountId(@Param("accountId") UUID accountId);
+
+    @Query("SELECT COALESCE(SUM(e.amount), 0) FROM PlatformLedgerEntry e " +
            "WHERE e.accountType = 'PLATFORM' AND e.entryType = 'CREDIT'")
     BigDecimal sumPlatformRevenue();
 

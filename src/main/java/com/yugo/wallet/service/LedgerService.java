@@ -63,6 +63,44 @@ public class LedgerService {
                 .map(this::toDto);
     }
 
+    /**
+     * Look up an operator account WITHOUT creating one. Reads (earnings screens, ledger
+     * lists) must never write — resolveOperatorAccountId inserted an empty account on
+     * every page load for anyone who wasn't the org owner.
+     */
+    @Transactional(readOnly = true)
+    public UUID findOperatorAccountId(UUID orgId, UUID ownerUserId) {
+        if (orgId != null) {
+            return accountRepo.findByOrgId(orgId).map(OperatorAccount::getId).orElse(null);
+        }
+        if (ownerUserId != null) {
+            return accountRepo.findByOwnerUserId(ownerUserId).map(OperatorAccount::getId).orElse(null);
+        }
+        return null;
+    }
+
+    /** Earnings totals for an operator account: what came in, what went out, and the net. */
+    @Transactional(readOnly = true)
+    public java.util.Map<String, Object> getOperatorSummary(UUID accountId) {
+        BigDecimal credits = accountId == null ? BigDecimal.ZERO
+                : nullToZero(ledgerRepo.sumCreditsByAccountId(accountId));
+        BigDecimal debits = accountId == null ? BigDecimal.ZERO
+                : nullToZero(ledgerRepo.sumDebitsByAccountId(accountId));
+        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("totalCredits", credits);
+        out.put("totalDebits", debits);
+        out.put("net", credits.subtract(debits));
+        out.put("balance", credits.subtract(debits));
+        out.put("currency", "NPR");
+        out.put("accountType", "OPERATOR");
+        return out;
+    }
+
+    private static BigDecimal nullToZero(BigDecimal v) {
+        return v == null ? BigDecimal.ZERO : v;
+    }
+
+    /** Creates the account if missing — only for write paths (recording a fare). */
     public UUID resolveOperatorAccountId(UUID orgId, UUID ownerUserId) {
         if (orgId != null) {
             return accountRepo.findByOrgId(orgId)

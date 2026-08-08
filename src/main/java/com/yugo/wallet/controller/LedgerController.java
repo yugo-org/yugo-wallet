@@ -77,10 +77,14 @@ public class LedgerController {
             @RequestHeader(value = "X-User-ID", required = false) UUID userId,
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
 
-        // OPERATOR: if no explicit accountId, resolve their own operator account
-        if (!"ADMIN".equals(role) && accountId == null) {
-            accountId = ledgerService.resolveOperatorAccountId(orgId, userId);
-            if (accountType == null) accountType = "OPERATOR";
+        // Non-admins are ALWAYS scoped to their own account. Honouring a caller-supplied
+        // accountId here let anyone read any operator's ledger.
+        if (!"ADMIN".equals(role)) {
+            accountId = ledgerService.findOperatorAccountId(orgId, userId);
+            accountType = "OPERATOR";
+            if (accountId == null) {
+                return ResponseEntity.ok(org.springframework.data.domain.Page.empty(pageable));
+            }
         }
 
         return ResponseEntity.ok(
@@ -108,8 +112,8 @@ public class LedgerController {
             return ResponseEntity.ok(Map.of("totalRevenue", revenue, "currency", "NPR", "accountType", "PLATFORM"));
         }
 
-        UUID accountId = ledgerService.resolveOperatorAccountId(orgId, userId);
-        BigDecimal balance = ledgerService.getOperatorBalance(accountId);
-        return ResponseEntity.ok(Map.of("balance", balance, "currency", "NPR", "accountType", "OPERATOR"));
+        // Read-only lookup: a summary must never create an account as a side effect.
+        UUID accountId = ledgerService.findOperatorAccountId(orgId, userId);
+        return ResponseEntity.ok(ledgerService.getOperatorSummary(accountId));
     }
 }
