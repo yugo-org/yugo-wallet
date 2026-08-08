@@ -64,8 +64,13 @@ public class WalletHoldController {
     )
     @org.springframework.security.access.prepost.PreAuthorize(
             "hasAnyRole('ADMIN','ORG_OWNER','ORG_MANAGER')")
-    public java.util.List<HoldResponse> listAllHolds() {
-        return holdService.listAllHolds();
+    public org.springframework.data.domain.Page<HoldResponse> listAllHolds(
+            @org.springframework.web.bind.annotation.RequestParam(required = false) String status,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) UUID userId,
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "0") int page,
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "20") int size) {
+        return holdService.listAllHolds(status, userId,
+                org.springframework.data.domain.PageRequest.of(page, Math.min(size, 100)));
     }
 
     @PostMapping("/{holdId}/cancel")

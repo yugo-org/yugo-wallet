@@ -35,6 +35,16 @@ public class WalletHoldService {
         Wallet wallet = walletRepository.findByUserIdWithLock(userId)
                 .orElseThrow(() -> new WalletNotFoundException(userId));
 
+        // One live ticket per passenger. Several at once locks money in parcels nobody can
+        // track, and a conductor scanning one of four tickets cannot tell which is being
+        // spent — the passenger sees value disappear from a ticket they were not using.
+        boolean alreadyHolding = holdRepository.findByUserIdOrderByCreatedAtDesc(userId).stream()
+                .anyMatch(h -> "ACTIVE".equals(h.getStatus()));
+        if (alreadyHolding) {
+            throw new IllegalStateException(
+                    "You already have an active ticket. Use it up or release it before buying another.");
+        }
+
         BigDecimal available = wallet.getBalance().subtract(wallet.getLockedBalance());
         if (available.compareTo(amount) < 0) {
             throw new InsufficientBalanceException(
@@ -138,15 +148,6 @@ public class WalletHoldService {
                 .toList();
     }
 
-    /** Every ticket, newest first — admin support view. */
-    @Transactional(readOnly = true)
-    public List<HoldResponse> listAllHolds() {
-        return holdRepository.findAll().stream()
-                .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
-                .map(h -> toResponse(h, null))
-                .toList();
-    }
-
     /**
      * Cancel a ticket early: whatever value is left returns to the wallet immediately.
      * Already-spent value stays spent. Closing it is the same operation as expiry, so
@@ -205,6 +206,18 @@ public class WalletHoldService {
         if (!expired.isEmpty()) {
             log.info("Expired {} stale holds", expired.size());
         }
+    }
+
+    /** Admin ticket list: newest first, optionally narrowed by status or passenger. */
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<HoldResponse> listAllHolds(
+            String status, UUID userId, org.springframework.data.domain.Pageable pageable) {
+        org.springframework.data.domain.Page<WalletHold> page =
+                holdRepository.search(
+                        status == null || status.isBlank() ? null : status.toUpperCase(),
+                        userId,
+                        pageable);
+        return page.map(h -> toResponse(h, null));
     }
 
     private HoldResponse toResponse(WalletHold hold, String token) {
