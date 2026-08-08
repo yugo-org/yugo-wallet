@@ -49,7 +49,10 @@ public class WalletHoldService {
                 .lockedAmount(amount)
                 .expiresAt(expiresAt)
                 .build();
-        hold = holdRepository.save(hold);
+        // saveAndFlush, not save: @CreationTimestamp is only populated at the INSERT, and
+        // the response is built in this same transaction — without the flush the ticket
+        // comes back with a null issue date, which the printed ticket shows as invalid.
+        hold = holdRepository.saveAndFlush(hold);
 
         wallet.setLockedBalance(wallet.getLockedBalance().add(amount));
         walletRepository.save(wallet);
@@ -156,23 +159,37 @@ public class WalletHoldService {
         if (!"ACTIVE".equals(hold.getStatus())) {
             throw new IllegalStateException("Ticket is already " + hold.getStatus().toLowerCase());
         }
-        expireHold(hold);
-        return toResponse(hold, null);
+        // Only the unspent part comes back. A ticket half spent on fares returns half —
+        // the rest has already been paid to operators and cannot be recalled.
+        BigDecimal released = release(hold, "CANCELLED");
+        HoldResponse response = toResponse(hold, null);
+        response.setReleasedAmount(released);
+        return response;
     }
 
     /** Release remaining locked balance back to available and mark expired. */
     @Transactional
     public void expireHold(WalletHold hold) {
+        release(hold, "EXPIRED");
+    }
+
+    /**
+     * Unlock whatever the ticket did not spend and close it in the given end state.
+     * Returns the amount released so the caller can tell the passenger what came back.
+     */
+    private BigDecimal release(WalletHold hold, String endState) {
         BigDecimal remaining = hold.remainingAmount();
         if (remaining.compareTo(BigDecimal.ZERO) > 0) {
             Wallet wallet = hold.getWallet();
             wallet.setLockedBalance(wallet.getLockedBalance().subtract(remaining));
             walletRepository.save(wallet);
         }
-        hold.setStatus("EXPIRED");
+        hold.setStatus(endState);
         hold.setSettledAt(Instant.now());
         holdRepository.save(hold);
-        log.info("Hold {} expired, released {} NPR back to available", hold.getHoldId(), remaining);
+        log.info("Hold {} {}, released {} NPR back to available",
+                hold.getHoldId(), endState.toLowerCase(), remaining);
+        return remaining;
     }
 
     @Scheduled(fixedDelay = 300_000) // every 5 minutes

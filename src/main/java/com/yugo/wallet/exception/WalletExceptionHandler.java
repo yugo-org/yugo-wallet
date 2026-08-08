@@ -29,4 +29,19 @@ public class WalletExceptionHandler extends GlobalExceptionHandler {
     public ResponseEntity<Object> handleTransactionNotFoundException(TransactionNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ex.getMessage());
     }
+
+    /**
+     * Releasing an already-released ticket, or settling a closed one, is the caller asking
+     * for something the state does not allow — a 400 with the reason, not a 500 that reads
+     * as "the server broke".
+     */
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<Object> handleIllegalState(IllegalStateException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ex.getMessage());
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Object> handleIllegalArgument(IllegalArgumentException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ex.getMessage());
+    }
 }
