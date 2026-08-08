@@ -108,9 +108,27 @@ public class WalletService {
     }
 
     /** Balance plus what tickets have reserved, so the app can show spendable money. */
+    /**
+     * A passenger's wallet, created on first use.
+     *
+     * Wallets were only ever created by a Khalti top-up, so a freshly registered rider had
+     * none: opening the app showed "wallet not found" instead of NPR 0.00, and an operator
+     * could not credit them either. A wallet is one row per user with a zero balance —
+     * there is nothing to decide, so there is no reason to make the rider earn it.
+     */
+    @Transactional
+    protected Wallet getOrCreateWallet(UUID userId) {
+        return walletRepository.findByUserId(userId)
+                .orElseGet(() -> walletRepository.save(Wallet.builder()
+                        .userId(userId)
+                        .balance(BigDecimal.ZERO)
+                        .currency("NPR")
+                        .version(0)
+                        .build()));
+    }
+
     public com.yugo.wallet.dto.WalletBalanceResponse getBalanceSummary(UUID userId) {
-        Wallet wallet = walletRepository.findByUserId(userId)
-                .orElseThrow(() -> new WalletNotFoundException(userId));
+        Wallet wallet = getOrCreateWallet(userId);
         BigDecimal locked = wallet.getLockedBalance() != null
                 ? wallet.getLockedBalance() : BigDecimal.ZERO;
         return new com.yugo.wallet.dto.WalletBalanceResponse(
@@ -125,6 +143,7 @@ public class WalletService {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Refund amount must be positive");
         }
+        getOrCreateWallet(userId);
         Wallet wallet = walletRepository.findByUserIdWithLock(userId)
                 .orElseThrow(() -> new WalletNotFoundException(userId));
 
