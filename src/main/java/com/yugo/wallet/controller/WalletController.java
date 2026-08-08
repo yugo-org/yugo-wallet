@@ -103,8 +103,9 @@ public class WalletController {
     public ResponseEntity<TransactionDto> deduct(
             @RequestHeader("X-User-ID") UUID userId,
             @RequestParam BigDecimal amount,
-            @RequestParam(required = false) String reference) {
-        Transaction tx = walletService.debit(userId, amount, reference);
+            @RequestParam(required = false) String reference,
+            @RequestParam(required = false) UUID idempotencyKey) {
+        Transaction tx = walletService.debit(userId, amount, reference, idempotencyKey);
         return ResponseEntity.ok(TransactionMapper.toDto(tx));
     }
 

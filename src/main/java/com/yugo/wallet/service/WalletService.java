@@ -44,6 +44,24 @@ public class WalletService {
 
     @Transactional
     public Transaction debit(UUID userId, BigDecimal amount, String reference) {
+        return debit(userId, amount, reference, null);
+    }
+
+    /**
+     * Charge a wallet. When an idempotency key is supplied (the trip id), a repeat of the
+     * same charge returns the original transaction instead of taking the money twice —
+     * tap-out retries after a network blip used to double-charge the passenger.
+     */
+    @Transactional
+    public Transaction debit(UUID userId, BigDecimal amount, String reference, UUID idempotencyKey) {
+        if (idempotencyKey != null) {
+            var existing = transactionRepository.findByIdempotencyKey(idempotencyKey);
+            if (existing.isPresent()) {
+                log.info("Debit {} already applied for key {}, returning original",
+                        amount, idempotencyKey);
+                return existing.get();
+            }
+        }
         Wallet wallet = walletRepository.findByUserIdWithLock(userId)
                 .orElseThrow(() -> new WalletNotFoundException(userId));
 
@@ -63,7 +81,7 @@ public class WalletService {
                 .type(TransactionType.FARE)
                 .status(TransactionStatus.COMPLETED)
                 .referenceId(reference)
-                .idempotencyKey(UUID.randomUUID()) // if retry-safe needed later
+                .idempotencyKey(idempotencyKey != null ? idempotencyKey : UUID.randomUUID())
                 .build();
 
         // Save transaction first
