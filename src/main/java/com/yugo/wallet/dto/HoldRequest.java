@@ -13,11 +13,19 @@ import java.math.BigDecimal;
 public class HoldRequest {
 
     @NotNull
-    @Min(value = 10, message = "Minimum hold is NPR 10")
+    @Min(value = 100, message = "Minimum ticket is NPR 100")
     @Max(value = 5000, message = "Maximum hold is NPR 5000")
-    @Schema(description = "Amount in NPR to lock for travel. Must be ≤ available balance.", example = "150", minimum = "10", maximum = "5000")
+    @Schema(description = "Amount in NPR to lock for travel. Must be ≤ available balance.", example = "100", minimum = "100", maximum = "5000")
     private BigDecimal amount;
 
-    @Schema(description = "Hold validity in hours. Default 24h.", example = "24", defaultValue = "24")
+    /**
+     * Capped at 24h deliberately. The hold is issued as a signed token that spends wallet
+     * money with the phone offline, so a long-lived one is a long-lived bearer credential.
+     * Enforced here rather than only in the app, since the app is not the only caller.
+     */
+    @Min(value = 1, message = "Ticket must be valid for at least 1 hour")
+    @Max(value = 24, message = "Ticket may be valid for at most 24 hours")
+    @Schema(description = "Hold validity in hours, 1 to 24. Default 24h.",
+            example = "24", defaultValue = "24", minimum = "1", maximum = "24")
     private int validityHours = 24;
 }

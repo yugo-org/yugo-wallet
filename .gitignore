@@ -37,5 +37,3 @@ build/
 .env
 
 start_ngrok.sh
-khalti-impl/.test
-khalti-impl/khalti-node-express-starter/
