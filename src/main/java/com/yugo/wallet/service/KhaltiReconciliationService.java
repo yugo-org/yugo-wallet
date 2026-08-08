@@ -52,28 +52,43 @@ public class KhaltiReconciliationService {
     }
 
     @Transactional
+    /**
+     * Ask Khalti what really happened to a payment. Never trust a status handed to us by
+     * a browser redirect — that is the only thing standing between a query parameter and
+     * free wallet balance.
+     *
+     * @return the authoritative status, or null when Khalti could not be reached.
+     */
+    public TransactionStatus lookupStatus(String pidx) {
+        if (pidx == null || pidx.isBlank()) return null;
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("Authorization", "Key " + walletProperties.getSecretKey());
+            headers.setContentType(MediaType.APPLICATION_JSON);
+
+            ResponseEntity<Map> response = restTemplate.exchange(
+                    walletProperties.getBaseUrl() + "/epayment/lookup/",
+                    HttpMethod.POST,
+                    new HttpEntity<>(Map.of("pidx", pidx), headers),
+                    Map.class);
+
+            if (!response.getStatusCode().is2xxSuccessful() || response.getBody() == null) {
+                log.warn("Khalti lookup returned {} for pidx={}", response.getStatusCode(), pidx);
+                return null;
+            }
+            return TransactionStatus.fromKhaltiStatus(String.valueOf(response.getBody().get("status")));
+        } catch (Exception e) {
+            log.warn("Khalti lookup failed for pidx={}: {}", pidx, e.getMessage());
+            return null;
+        }
+    }
+
     public void reconcileOne(Transaction tx) {
         String pidx = tx.getExternalId();
         if (pidx == null || pidx.isBlank()) return;
 
-        HttpHeaders headers = new HttpHeaders();
-        headers.set("Authorization", "Key " + walletProperties.getSecretKey());
-        headers.setContentType(MediaType.APPLICATION_JSON);
-
-        ResponseEntity<Map> response = restTemplate.exchange(
-                walletProperties.getBaseUrl() + "/epayment/lookup/",
-                HttpMethod.POST,
-                new HttpEntity<>(Map.of("pidx", pidx), headers),
-                Map.class
-        );
-
-        if (!response.getStatusCode().is2xxSuccessful() || response.getBody() == null) {
-            log.warn("Khalti lookup returned {} for pidx={}", response.getStatusCode(), pidx);
-            return;
-        }
-
-        String khaltiStatus = String.valueOf(response.getBody().get("status"));
-        TransactionStatus newStatus = TransactionStatus.fromKhaltiStatus(khaltiStatus);
+        TransactionStatus newStatus = lookupStatus(pidx);
+        if (newStatus == null) return;
 
         if (newStatus == tx.getStatus()) return; // no change
 

@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.*;
 public class WebhookController {
 
     private final TransactionService transactionService;
+    private final com.yugo.wallet.service.KhaltiReconciliationService reconciliationService;
     private final SignatureVerifier signatureVerifier;
 
     @Value("${app.frontend.url:https://web.yugoo.online}")
@@ -42,12 +43,21 @@ public class WebhookController {
         log.info("Khalti return: pidx={}, status={}, purchaseOrderId={}", pidx, status, purchaseOrderId);
 
         try {
-            KhaltiWebhookPayload payloadObj = new KhaltiWebhookPayload();
-            payloadObj.setPidx(pidx);
-            payloadObj.setStatus(TransactionStatus.fromKhaltiStatus(status));
-            payloadObj.setAmount(totalAmount > 0 ? totalAmount : amount);
-            payloadObj.setPurchase_order_id(purchaseOrderId);
-            transactionService.processKhaltiWebhook(payloadObj);
+            // The browser hands us `status`, so it is attacker-controlled — crediting on it
+            // would let anyone mint balance with ?status=Completed. Ask Khalti instead and
+            // use only what they say.
+            TransactionStatus verified = reconciliationService.lookupStatus(pidx);
+            if (verified == null) {
+                log.warn("Khalti lookup unavailable for pidx={}; leaving the payment pending "
+                        + "for the reconciliation job", pidx);
+            } else {
+                KhaltiWebhookPayload payloadObj = new KhaltiWebhookPayload();
+                payloadObj.setPidx(pidx);
+                payloadObj.setStatus(verified);
+                payloadObj.setAmount(totalAmount > 0 ? totalAmount : amount);
+                payloadObj.setPurchase_order_id(purchaseOrderId);
+                transactionService.processKhaltiWebhook(payloadObj);
+            }
         } catch (Exception e) {
             log.warn("Khalti webhook processing failed: {}", e.getMessage());
         }
