@@ -135,6 +135,15 @@ public class WalletHoldService {
                 .toList();
     }
 
+    /** Every ticket, newest first — admin support view. */
+    @Transactional(readOnly = true)
+    public List<HoldResponse> listAllHolds() {
+        return holdRepository.findAll().stream()
+                .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
+                .map(h -> toResponse(h, null))
+                .toList();
+    }
+
     /**
      * Cancel a ticket early: whatever value is left returns to the wallet immediately.
      * Already-spent value stays spent. Closing it is the same operation as expiry, so

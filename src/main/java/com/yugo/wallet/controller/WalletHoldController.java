@@ -56,6 +56,18 @@ public class WalletHoldController {
         return holdService.listHolds(userId);
     }
 
+    @GetMapping("/all")
+    @Operation(
+        summary = "All tickets (admin)",
+        description = "Every ticket across passengers, newest first — for support and audit.",
+        security = @SecurityRequirement(name = "bearerAuth")
+    )
+    @org.springframework.security.access.prepost.PreAuthorize(
+            "hasAnyRole('ADMIN','ORG_OWNER','ORG_MANAGER')")
+    public java.util.List<HoldResponse> listAllHolds() {
+        return holdService.listAllHolds();
+    }
+
     @PostMapping("/{holdId}/cancel")
     @Operation(
         summary = "Cancel a ticket",
