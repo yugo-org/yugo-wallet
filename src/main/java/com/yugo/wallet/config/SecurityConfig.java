@@ -27,8 +27,12 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/webhook/**").permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/v3/api-docs").permitAll()
                         .requestMatchers("/api/v1/wallet/holds/settle").permitAll()  // guarded by InternalApiFilter
-                        .requestMatchers("/api/v1/wallets/**").authenticated()
-                        .requestMatchers("/api/v1/ledger/**").authenticated()
+                        // Passenger self-service; must stay above the admin wildcard.
+                        .requestMatchers("/api/v1/wallets/balance", "/api/v1/wallets/topup",
+                                "/api/v1/wallets/transactions/user", "/api/v1/wallets/transactions/user/**").authenticated()
+                        .requestMatchers("/api/v1/wallets", "/api/v1/wallets/**").hasAnyRole("ADMIN", "INTERNAL")
+                        .requestMatchers("/api/v1/ledger", "/api/v1/ledger/**")
+                                .hasAnyRole("ADMIN", "ORG_OWNER", "OPERATOR", "CONDUCTOR", "DRIVER", "INTERNAL")
                         .anyRequest().permitAll()
                 )
                 .addFilterBefore(internalApiFilter, UsernamePasswordAuthenticationFilter.class)

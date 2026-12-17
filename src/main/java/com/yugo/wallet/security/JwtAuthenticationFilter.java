@@ -8,6 +8,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -17,6 +19,9 @@ import java.util.UUID;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+    @Value("${internal.api.secret}")
+    private String internalSecret;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -30,7 +35,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             // Set auth context
             UsernamePasswordAuthenticationToken authentication =
-                    new UsernamePasswordAuthenticationToken(userId, null, List.of());
+                    new UsernamePasswordAuthenticationToken(userId, null, authorities(token));
             authentication.setDetails(request);
             SecurityContextHolder.getContext().setAuthentication(authentication);
 
@@ -38,7 +43,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             SecurityContextHolder.getContext().setAuthentication(authentication);
         }
 
+        // Service-to-service calls (e.g. trip settlement) may act without an admin token.
+        String provided = request.getHeader("X-Internal-Secret");
+        if (provided != null && !internalSecret.isBlank() && internalSecret.equals(provided)) {
+            SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                    "internal", null, List.of(new SimpleGrantedAuthority("ROLE_INTERNAL"))));
+        }
+
         filterChain.doFilter(request, response);
+    }
+
+    private List<SimpleGrantedAuthority> authorities(String token) {
+        String role = JwtUtils.parseToken(token).get("role", String.class);
+        return role == null ? List.of() : List.of(new SimpleGrantedAuthority("ROLE_" + role));
     }
 
     private String getTokenFromRequest(HttpServletRequest request) {
