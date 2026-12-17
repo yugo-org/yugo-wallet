@@ -10,6 +10,8 @@ Rider wallets, Khalti top-ups, travel holds and the fare ledger for Yugo.
 
 `yugo-wallet` holds rider balances in NPR. Riders top up through Khalti and can lock part of their balance as an offline travel ticket. [yugo-trip](https://github.com/yugo-org/yugo-trip) deducts fares or settles tickets here, and each recorded fare is split between operator and platform.
 
+[Yugo overview](https://github.com/yugo-org) · [Architecture](https://github.com/yugo-org#architecture) · [Run the platform](https://github.com/yugo-org/yugo-infra)
+
 ## Architecture
 
 ```mermaid
